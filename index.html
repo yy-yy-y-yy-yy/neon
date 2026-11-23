@@ -1,11 +1,11 @@
 <!DOCTYPE html>
-<html lang="ja">
+<html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>Qix Infinite 15 - Overheat & Needle Edition</title>
+<title>Qix Infinite 23 - One-Shot Bonus Edition</title>
 <style>
   * {
     box-sizing: border-box;
@@ -21,7 +21,7 @@
     height: 100dvh;
     background-color: #02040a;
     color: #f8fafc;
-    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Hiragino Kaku Gothic ProN", sans-serif;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", sans-serif;
     overflow: hidden;
     position: fixed;
     inset: 0;
@@ -42,7 +42,7 @@
     display: flex;
     justify-content: space-between;
     align-items: center;
-    padding: 6px 12px;
+    padding: 6px 10px;
     background: rgba(15, 23, 42, 0.94);
     backdrop-filter: blur(10px);
     -webkit-backdrop-filter: blur(10px);
@@ -51,11 +51,37 @@
     box-shadow: 0 4px 18px rgba(0,0,0,0.7);
     flex-shrink: 0;
     z-index: 5;
+    transition: border-color 0.3s, box-shadow 0.3s;
+  }
+  header.bonus-mode {
+    border-color: rgba(250, 204, 21, 0.75);
+    box-shadow: 0 4px 20px rgba(250, 204, 21, 0.25);
   }
   .stat-col { display: flex; flex-direction: column; align-items: center; }
-  .stat-label { font-size: 9px; color: #94a3b8; font-weight: 700; letter-spacing: 0.5px; }
+  .stat-label { font-size: 9px; color: #94a3b8; font-weight: 700; letter-spacing: 0.6px; }
   .stat-val { font-size: 15px; font-weight: 900; color: #38bdf8; font-variant-numeric: tabular-nums; }
   .stat-sub { font-size: 11px; color: #fbbf24; font-weight: 800; }
+
+  .mute-btn {
+    background: rgba(30, 41, 59, 0.9);
+    border: 1px solid rgba(148, 163, 184, 0.35);
+    color: #e2e8f0;
+    width: 30px;
+    height: 30px;
+    border-radius: 10px;
+    font-size: 14px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: transform 0.08s, background 0.2s;
+  }
+  .mute-btn:active { transform: scale(0.9); }
+  .mute-btn.muted {
+    opacity: 0.55;
+    border-color: rgba(239, 68, 68, 0.5);
+  }
 
   #game-wrapper {
     position: relative;
@@ -87,8 +113,9 @@
     image-rendering: pixelated;
   }
 
-  /* 画面下部のアクションコントロールバー */
+  /* Bottom Action Bar */
   #action-bar {
+    position: relative;
     width: 100%;
     max-width: 430px;
     display: flex;
@@ -97,7 +124,7 @@
     padding: 6px 12px;
     gap: 10px;
     flex-shrink: 0;
-    z-index: 5;
+    z-index: 15;
   }
   .skill-container {
     flex-grow: 1;
@@ -111,6 +138,7 @@
     font-size: 10px;
     font-weight: 800;
     color: #94a3b8;
+    letter-spacing: 0.4px;
   }
   .skill-bar-bg {
     width: 100%;
@@ -165,6 +193,34 @@
     box-shadow: none;
   }
 
+  /* Notification Banner overlapping bottom bar */
+  .msg-banner {
+    position: absolute;
+    inset: 2px 6px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(15, 23, 42, 0.96);
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+    padding: 4px 12px;
+    border-radius: 14px;
+    border: 1.5px solid #38bdf8;
+    color: #facc15;
+    font-size: 11.5px;
+    font-weight: 900;
+    letter-spacing: 0.3px;
+    pointer-events: none;
+    opacity: 0;
+    transform: scale(0.96);
+    transition: opacity 0.2s, transform 0.2s;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    z-index: 25;
+    box-shadow: 0 4px 16px rgba(0,0,0,0.85);
+  }
+
   #overlay {
     position: absolute;
     inset: 0;
@@ -175,32 +231,76 @@
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    padding: 20px;
+    padding: 18px;
     text-align: center;
     z-index: 30;
     cursor: pointer;
     touch-action: manipulation;
   }
   #overlay h2 {
-    font-size: 22px;
+    font-size: 20px;
     color: #38bdf8;
     margin-bottom: 8px;
     font-weight: 900;
+    letter-spacing: 0.5px;
     text-shadow: 0 0 12px rgba(56, 189, 248, 0.5);
   }
   #overlay p {
     font-size: 12px;
     color: #cbd5e1;
-    margin-bottom: 14px;
-    line-height: 1.6;
+    margin-bottom: 12px;
+    line-height: 1.5;
     white-space: pre-line;
   }
+
+  /* Clear Telemetry Card */
+  .clear-stats-box {
+    width: 100%;
+    background: rgba(15, 23, 42, 0.95);
+    border: 1px solid rgba(56, 189, 248, 0.35);
+    border-radius: 14px;
+    padding: 10px 12px;
+    margin-bottom: 14px;
+    display: none;
+    flex-direction: column;
+    gap: 8px;
+    text-align: left;
+  }
+  .clear-stat-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 11.5px;
+    font-weight: 800;
+    border-bottom: 1px solid rgba(51, 65, 85, 0.6);
+    padding-bottom: 6px;
+  }
+  .clear-stat-row:last-child {
+    border-bottom: none;
+    padding-bottom: 0;
+  }
+  .clear-stat-label { color: #94a3b8; }
+  .clear-stat-val { color: #f8fafc; font-variant-numeric: tabular-nums; }
+  .clear-tag {
+    display: inline-block;
+    font-size: 9.5px;
+    padding: 2px 6px;
+    border-radius: 6px;
+    margin-left: 5px;
+    font-weight: 900;
+    letter-spacing: 0.3px;
+  }
+  .tag-success { background: rgba(34, 197, 94, 0.2); color: #4ade80; border: 1px solid rgba(34, 197, 94, 0.5); }
+  .tag-wipeout { background: rgba(244, 63, 94, 0.2); color: #fb7185; border: 1px solid rgba(244, 63, 94, 0.5); }
+  .tag-bonus { background: rgba(250, 204, 21, 0.2); color: #facc15; border: 1px solid rgba(250, 204, 21, 0.5); }
+  .tag-info { background: rgba(56, 189, 248, 0.15); color: #38bdf8; border: 1px solid rgba(56, 189, 248, 0.4); }
+
   .feature-badges {
     display: flex;
     flex-wrap: wrap;
     gap: 6px;
     justify-content: center;
-    margin-bottom: 18px;
+    margin-bottom: 16px;
   }
   .badge {
     font-size: 10px;
@@ -223,6 +323,7 @@
     box-shadow: 0 6px 20px rgba(14, 165, 233, 0.5);
     transition: transform 0.1s;
     pointer-events: auto;
+    letter-spacing: 0.5px;
   }
   .btn:active { transform: scale(0.94); }
   .tap-hint {
@@ -235,77 +336,57 @@
     0%, 100% { opacity: 0.5; }
     50% { opacity: 1; }
   }
-
-  .msg-banner {
-    position: absolute;
-    top: 12px;
-    left: 50%;
-    transform: translateX(-50%);
-    background: rgba(15, 23, 42, 0.95);
-    padding: 5px 12px;
-    border-radius: 18px;
-    border: 1px solid #38bdf8;
-    color: #facc15;
-    font-size: 11px;
-    font-weight: 800;
-    pointer-events: none;
-    opacity: 0;
-    transition: opacity 0.25s, transform 0.25s;
-    white-space: nowrap;
-    z-index: 20;
-    box-shadow: 0 4px 12px rgba(0,0,0,0.6);
-  }
 </style>
 </head>
 <body>
 
-<header>
+<header id="top-header">
   <div class="stat-col">
-    <span class="stat-label">STAGE / BEST</span>
-    <span class="stat-val" id="stage-disp">1 <small style="font-size:10px;color:#64748b;">(MAX 1)</small></span>
+    <span class="stat-label" id="stage-label">STAGE</span>
+    <span class="stat-val" id="stage-disp">1</span>
   </div>
   <div class="stat-col">
-    <span class="stat-label">領土 (目標 <span id="target-disp">72%</span>)</span>
+    <span class="stat-label" id="area-label">AREA (GOAL <span id="target-disp">72%</span>)</span>
     <span class="stat-val" id="area-disp">0%</span>
   </div>
   <div class="stat-col">
-    <span class="stat-label">ライフ / 敵</span>
+    <span class="stat-label">LIFE / FOES</span>
     <div style="display:flex; align-items:center; gap:6px;">
       <span class="stat-val" id="life-disp" style="color: #f43f5e;">❤❤❤</span>
       <span class="stat-sub" id="enemy-disp">👾×1</span>
     </div>
   </div>
+  <button type="button" id="mute-btn" class="mute-btn" title="Toggle Sound">🔊</button>
 </header>
 
 <div id="game-wrapper">
   <div id="canvas-container">
     <canvas id="gameCanvas" width="270" height="585"></canvas>
-    <div id="msg-banner" class="msg-banner">敵を撃破！</div>
 
     <div id="overlay">
-      <h2 id="ov-title">QIX INFINITE 15 - OVERHEAT</h2>
-      <p id="ov-desc">スワイプで領土を獲得せよ！
-Space/ブーストボタンで任意のタイミングで加速可能！
-（無敵ではないため突っ込みすぎに注意。100%でオーバーヒート）
-新アイテム「📌棘クリスタル」を囲むとゆっくり敵を追尾して迎撃！
-パンドラの箱の財宝は飛翔アニメーションで確実に盤面に溢れ出します！</p>
-      <div class="feature-badges">
-        <span class="badge">⚡ 任意ブースト (無敵なし/熱管理)</span>
-        <span class="badge">🔥 100%でオーバーヒートロック</span>
-        <span class="badge">📌 棘クリスタル迎撃システム</span>
-        <span class="badge">💎 パンドラ財宝飛翔湧出 (確実生成)</span>
+      <h2 id="ov-title">QIX INFINITE 23</h2>
+      <p id="ov-desc">Swipe to claim territory!
+Reach Goal % or Wipe Out all foes to clear.
+Every 5th stage is a 1-Shot Bonus Challenge (No life loss)!</p>
+      <div id="clear-stats-box" class="clear-stats-box"></div>
+      <div id="feature-badges" class="feature-badges">
+        <span class="badge">🎯 1-Shot Bonus Challenge</span>
+        <span class="badge">🛡 Carry-Over Stage Buffs</span>
+        <span class="badge">🎵 Dynamic Chiptune BGM</span>
+        <span class="badge">🎲 10 Pandora Effects</span>
       </div>
-      <button type="button" class="btn" id="start-btn">ゲームスタート</button>
-      <div class="tap-hint">画面タップで開始 (PC: 矢印/WASD + Spaceブースト)</div>
+      <button type="button" class="btn" id="start-btn">START GAME</button>
+      <div class="tap-hint">Tap to start (PC: Arrows/WASD + Space)</div>
     </div>
   </div>
 </div>
 
 <div id="action-bar">
+  <div id="msg-banner" class="msg-banner">FOE SLAIN!</div>
   <div class="skill-container">
     <div class="skill-label-row">
-      <span id="boost-status-title">⚡ エンジン熱量 (HEAT)</span>
-      <span id="burst-status-text">COOL 0%</span>
+      <span id="boost-status-title">⚡ ENGINE HEAT</span>
+      <span id="burst-status-text">READY</span>
     </div>
     <div class="skill-bar-bg">
       <div id="skill-bar-fill" class="skill-bar-fill"></div>
@@ -315,9 +396,16 @@ Space/ブーストボタンで任意のタイミングで加速可能！
 </div>
 
 <script>
-// --- Web Audio API サウンドシステム ---
+// --- Web Audio API Sound & Chiptune BGM System ---
 class SoundSystem {
-  constructor() { this.ctx = null; }
+  constructor() {
+    this.ctx = null;
+    this.muted = false;
+    this.bgmTimer = null;
+    this.bgmStep = 0;
+    this.bgmMode = 'NORMAL';
+    this.isBgmPlaying = false;
+  }
   init() {
     try {
       if (!this.ctx) {
@@ -329,8 +417,17 @@ class SoundSystem {
       }
     } catch (e) {}
   }
+  toggleMute() {
+    this.muted = !this.muted;
+    if (this.muted) {
+      this.stopBgm();
+    } else if (isPlaying) {
+      this.startBgm(this.bgmMode);
+    }
+    return this.muted;
+  }
   playTone(freq, type, duration, vol=0.07) {
-    if (!this.ctx) return;
+    if (this.muted || !this.ctx || freq <= 0) return;
     try {
       const osc = this.ctx.createOscillator();
       const g = this.ctx.createGain();
@@ -342,9 +439,108 @@ class SoundSystem {
       osc.start(); osc.stop(this.ctx.currentTime + duration);
     } catch (e) {}
   }
+
+  startBgm(mode = 'NORMAL', delayMs = 350) {
+    this.stopBgm();
+    this.bgmMode = mode;
+    this.bgmStep = 0;
+    this.isBgmPlaying = true;
+    if (this.muted) return;
+
+    const tick = () => {
+      if (!this.isBgmPlaying || this.muted || !isPlaying) return;
+
+      const isUrgent = (enemySpeedMultiplier > 1.0) || (lives === 1 && !isBonusStage);
+      let stepInterval = (this.bgmMode === 'BONUS') ? 145 : (isUrgent ? 130 : 175);
+
+      if (this.bgmMode === 'BONUS') {
+        const leadNotes = [
+          523.25, 659.25, 783.99, 1046.50,  783.99, 659.25, 783.99, 1046.50,
+          587.33, 698.46, 880.00, 1174.66,  880.00, 698.46, 880.00, 1174.66,
+          659.25, 783.99, 987.77, 1318.51,  987.77, 783.99, 987.77, 1318.51,
+          783.99, 987.77, 1174.66, 1567.98, 1318.51, 1046.50, 783.99, 659.25
+        ];
+        const bassNotes = [
+          130.81, 0, 196.00, 0, 130.81, 0, 196.00, 0,
+          146.83, 0, 220.00, 0, 146.83, 0, 220.00, 0,
+          164.81, 0, 246.94, 0, 164.81, 0, 246.94, 0,
+          196.00, 0, 293.66, 0, 196.00, 0, 246.94, 0
+        ];
+        const idx = this.bgmStep % leadNotes.length;
+        this.playTone(leadNotes[idx], 'square', 0.11, 0.018);
+        if (bassNotes[idx] > 0) {
+          this.playTone(bassNotes[idx], 'triangle', 0.14, 0.032);
+        }
+      } else {
+        const leadNotes = [
+          440.00, 0, 523.25, 659.25,  587.33, 523.25, 493.88, 0,
+          349.23, 0, 440.00, 523.25,  493.88, 440.00, 392.00, 0,
+          392.00, 0, 493.88, 587.33,  523.25, 493.88, 440.00, 0,
+          329.63, 415.30, 493.88, 659.25, 587.33, 493.88, 415.30, 0
+        ];
+        const bassNotes = [
+          110.00, 110.00, 220.00, 110.00, 110.00, 110.00, 220.00, 110.00,
+          87.31,  87.31,  174.61, 87.31,  87.31,  87.31,  174.61, 87.31,
+          98.00,  98.00,  196.00, 98.00,  98.00,  98.00,  196.00, 98.00,
+          82.41,  82.41,  164.81, 82.41,  82.41,  82.41,  164.81, 82.41
+        ];
+        const idx = this.bgmStep % leadNotes.length;
+        if (leadNotes[idx] > 0) {
+          this.playTone(leadNotes[idx], 'square', 0.12, 0.015);
+        }
+        this.playTone(bassNotes[idx], 'triangle', 0.11, 0.028);
+      }
+
+      this.bgmStep++;
+      this.bgmTimer = setTimeout(tick, stepInterval);
+    };
+
+    this.bgmTimer = setTimeout(tick, delayMs);
+  }
+
+  stopBgm() {
+    this.isBgmPlaying = false;
+    if (this.bgmTimer) {
+      clearTimeout(this.bgmTimer);
+      this.bgmTimer = null;
+    }
+  }
+
+  playStageStart() {
+    const seq = [
+      { f: 440.00, t: 0,   d: 0.09 },
+      { f: 554.37, t: 85,  d: 0.09 },
+      { f: 659.25, t: 170, d: 0.09 },
+      { f: 880.00, t: 255, d: 0.22 }
+    ];
+    seq.forEach(n => setTimeout(() => this.playTone(n.f, 'triangle', n.d, 0.065), n.t));
+  }
+
+  playBonusStart() {
+    const seq = [
+      { f: 523.25, t: 0,   d: 0.08 },
+      { f: 659.25, t: 75,  d: 0.08 },
+      { f: 783.99, t: 150, d: 0.08 },
+      { f: 1046.50,t: 225, d: 0.14 },
+      { f: 783.99, t: 360, d: 0.08 },
+      { f: 1046.50,t: 445, d: 0.26 }
+    ];
+    seq.forEach(n => setTimeout(() => {
+      this.playTone(n.f, 'square', n.d, 0.045);
+      this.playTone(n.f * 0.5, 'triangle', n.d, 0.055);
+    }, n.t));
+  }
+
+  playBonusMiss() {
+    [330, 293.66, 261.63].forEach((f, i) => setTimeout(() => this.playTone(f, 'triangle', 0.16, 0.07), i * 110));
+  }
+
   playLine() { this.playTone(560, 'square', 0.02, 0.012); }
   playWarp() {
     [350, 700, 1050].forEach((f, i) => setTimeout(() => this.playTone(f, 'sine', 0.08, 0.05), i * 25));
+  }
+  playEnemyWarp() {
+    [620, 420, 880].forEach((f, i) => setTimeout(() => this.playTone(f, 'triangle', 0.07, 0.045), i * 20));
   }
   playCut() {
     [440, 587, 659, 880].forEach((f, i) => setTimeout(() => this.playTone(f, 'triangle', 0.09, 0.06), i * 25));
@@ -367,6 +563,9 @@ class SoundSystem {
   playDangerWarning() {
     this.playTone(880, 'sine', 0.04, 0.04);
   }
+  playEffectTick() {
+    this.playTone(740, 'sine', 0.045, 0.032);
+  }
   playItemPop() {
     [660, 990, 1320].forEach((f, i) => setTimeout(() => this.playTone(f, 'sine', 0.06, 0.05), i * 25));
   }
@@ -377,7 +576,7 @@ class SoundSystem {
     [320, 260, 200, 150].forEach((f, i) => setTimeout(() => this.playTone(f, 'sawtooth', 0.14, 0.07), i * 40));
   }
   playHit() {
-    if (!this.ctx) return;
+    if (this.muted || !this.ctx) return;
     try {
       const osc = this.ctx.createOscillator();
       const g = this.ctx.createGain();
@@ -390,36 +589,60 @@ class SoundSystem {
       osc.start(); osc.stop(this.ctx.currentTime + 0.3);
     } catch (e) {}
   }
+  playGameOver() {
+    const notes = [
+      { f: 392.00, t: 0,   d: 0.18 },
+      { f: 369.99, t: 180, d: 0.18 },
+      { f: 349.23, t: 360, d: 0.18 },
+      { f: 329.63, t: 540, d: 0.24 },
+      { f: 261.63, t: 800, d: 0.55 }
+    ];
+    notes.forEach(n => {
+      setTimeout(() => {
+        this.playTone(n.f, 'sawtooth', n.d, 0.09);
+        this.playTone(n.f * 0.5, 'triangle', n.d, 0.08);
+      }, n.t);
+    });
+  }
   playClear() {
     [523, 659, 783, 1046, 1318].forEach((f, i) => setTimeout(() => this.playTone(f, 'sine', 0.2, 0.09), i * 55));
   }
 }
 const sfx = new SoundSystem();
 
-// --- 定数・グリッド定義 (54 x 117) ---
+// --- Constants & Grid (54 x 117) ---
 const GW = 54;
 const GH = 117;
 const CELL_SIZE = 5;
 
-const EMPTY = 0;   // 未開拓
-const CLAIMED = 1; // 獲得領土
-const TRAIL = 2;   // 描画中の線
-const ROCK = 3;    // 岩
-const MUD = 4;     // 減速泥沼
+const EMPTY = 0;
+const CLAIMED = 1;
+const TRAIL = 2;
+const ROCK = 3;
+const MUD = 4;
 
 let grid = new Uint8Array(GW * GH);
 let currentStage = 1;
-let highestStage = 1;
+let isBonusStage = false;
+let bonusInitialAreaPercent = 0;
+let bonusPerfectPercent = 70;
 let lives = 3;
 let isPlaying = false;
 let currentAreaPercent = 0;
 let stageTargetPercent = 72;
+let initialEnemyCount = 1;
 let screenShake = 0;
 let dangerBeepCooldown = 0;
 
+// Carry-over reward from Bonus Stage to next Normal Stage
+let nextStageCarryOver = {
+  shieldFrames: 0,
+  turboFrames: 0
+};
+
 let spawnPoint = { x: 2, y: 2 };
 
-// プレイヤー管理
+// Player State
 let player = {
   gx: 0, gy: 0,
   vx: 0, vy: 0,
@@ -428,26 +651,34 @@ let player = {
   trail: [],
   baseDelay: 2,
   speedDelay: 2,
+  speedUpTimer: 0,
+  speedUpMax: 420,
   speedCounter: 0,
   invincibleTimer: 0,
+  invincibleMax: 300,
+  freezeTimer: 0,
+  freezeMax: 90,
   warpCooldown: 0
 };
 
-// --- オーバーヒート型ブーストシステム ---
+// Overheat Boost System
 let isBoosting = false;
-let heatMeter = 0;             // 0 ～ 100
-let isOverheated = false;      // 100になるとオーバーヒートペナルティ
-const HEAT_GENERATE_RATE = 1.05; // ブースト中の発熱
-const HEAT_COOL_NORMAL = 0.24;   // 通常時の冷却速度 (そこそこ時間がかかる)
-const HEAT_COOL_PENALTY = 0.18;  // オーバーヒート中の冷却速度
+let heatMeter = 0;
+let isOverheated = false;
+const HEAT_GENERATE_RATE = 1.05;
+const HEAT_COOL_NORMAL = 0.24;
+const HEAT_COOL_PENALTY = 0.18;
 
-// --- 棘（Thorn Projectiles）の管理 ---
+// Global Enemy Modifiers
+let enemySpeedMultiplier = 1.0;
+let enemySpeedEffectTimer = 0;
+let enemySpeedEffectMax = 360;
+
+let enemyFreezeTimer = 0;
+let enemyFreezeMax = 270;
+
 let activeThorns = [];
-
-// --- 飛翔中アイテム（アニメーションして着地するアイテム） ---
 let flyingItems = [];
-
-// 保留中アイテム生成キュー（fillEnclosedArea中の即時削除バグを完全に防止）
 let pendingItemsToSpawn = [];
 
 let enemies = [];
@@ -464,12 +695,18 @@ let stageTheme = {
 
 const canvas = document.getElementById('gameCanvas');
 const ctx = canvas.getContext('2d');
+const topHeader = document.getElementById('top-header');
+const muteBtn = document.getElementById('mute-btn');
 const overlay = document.getElementById('overlay');
 const ovTitle = document.getElementById('ov-title');
 const ovDesc = document.getElementById('ov-desc');
+const clearStatsBox = document.getElementById('clear-stats-box');
+const featureBadges = document.getElementById('feature-badges');
 const startBtn = document.getElementById('start-btn');
 const boostBtn = document.getElementById('boost-btn');
+const areaLabel = document.getElementById('area-label');
 const areaDisp = document.getElementById('area-disp');
+const stageLabel = document.getElementById('stage-label');
 const stageDisp = document.getElementById('stage-disp');
 const lifeDisp = document.getElementById('life-disp');
 const enemyDisp = document.getElementById('enemy-disp');
@@ -479,18 +716,26 @@ const skillBarFill = document.getElementById('skill-bar-fill');
 const burstStatusText = document.getElementById('burst-status-text');
 const boostStatusTitle = document.getElementById('boost-status-title');
 
+muteBtn.addEventListener('click', (e) => {
+  e.stopPropagation();
+  sfx.init();
+  const isMuted = sfx.toggleMute();
+  muteBtn.textContent = isMuted ? '🔇' : '🔊';
+  muteBtn.classList.toggle('muted', isMuted);
+});
+
 let bannerTimeout = null;
 function showBanner(text, color="#facc15") {
   msgBanner.textContent = text;
   msgBanner.style.color = color;
   msgBanner.style.borderColor = color;
   msgBanner.style.opacity = '1';
-  msgBanner.style.transform = 'translate(-50%, 0) scale(1.03)';
+  msgBanner.style.transform = 'scale(1)';
   if (bannerTimeout) clearTimeout(bannerTimeout);
   bannerTimeout = setTimeout(() => {
     msgBanner.style.opacity = '0';
-    msgBanner.style.transform = 'translate(-50%, -4px) scale(0.98)';
-  }, 2400);
+    msgBanner.style.transform = 'scale(0.96)';
+  }, 2300);
 }
 
 function spawnParticles(px, py, color, count=18) {
@@ -508,7 +753,14 @@ function spawnParticles(px, py, color, count=18) {
   }
 }
 
-function generateDynamicTheme() {
+function generateDynamicTheme(bonus = false) {
+  if (bonus) {
+    return {
+      bg: '#140e04',
+      landBase: '#b45309',
+      landAccent: '#facc15'
+    };
+  }
   const hue = Math.floor(Math.random() * 360);
   return {
     bg: `hsl(${hue}, 45%, 5%)`,
@@ -553,6 +805,38 @@ function placeMudZone(cx, cy, rx, ry) {
       }
     }
   }
+}
+
+// Bonus Stage Terrain: Border + Center Island + Strategic Rock Clusters
+function generateBonusTerrain() {
+  for (let x = 0; x < GW; x++) {
+    for (let y = 0; y < GH; y++) {
+      if (x < 2 || x >= GW - 2 || y < 2 || y >= GH - 2) {
+        grid[y * GW + x] = CLAIMED;
+      }
+    }
+  }
+  const cx = Math.floor(GW / 2);
+  const cy = Math.floor(GH / 2);
+  for (let y = cy - 4; y <= cy + 4; y++) {
+    for (let x = cx - 4; x <= cx + 4; x++) {
+      if (Math.hypot(x - cx, y - cy) <= 4) {
+        grid[y * GW + x] = CLAIMED;
+      }
+    }
+  }
+
+  // Place 3 rock clusters so player must plan a smart 1-shot route
+  placeRockCluster(14, 30, 3);
+  placeRockCluster(GW - 15, 58, 3);
+  placeRockCluster(16, GH - 32, 3);
+
+  portals = [];
+  if (Math.random() < 0.75) {
+    portals.push({ gx: 10, gy: 18, color: '#06b6d4' });
+    portals.push({ gx: GW - 11, gy: GH - 19, color: '#f97316' });
+  }
+  return { x: cx, y: cy };
 }
 
 function generateRandomTerrain(stg) {
@@ -721,23 +1005,23 @@ function createEnemyByType(type, baseSpeed, customPos=null, customVel=null) {
     r: 7.5,
     type: type,
     color: '#f43f5e',
-    name: 'ピンボール',
+    name: 'PINBALL',
     warpCooldown: 0,
     splitCooldown: 0
   };
 
   if (type === 'SNAKE') {
-    return { ...baseEnemy, vx: vx * 0.9, vy: vy * 0.8, color: '#fb923c', name: 'スネーク', waveTimer: Math.random() * 10 };
+    return { ...baseEnemy, vx: vx * 0.9, vy: vy * 0.8, color: '#fb923c', name: 'SNAKE', waveTimer: Math.random() * 10 };
   } else if (type === 'HUNTER') {
-    return { ...baseEnemy, vx: vx * 0.75, vy: vy * 0.75, r: 8, color: '#e11d48', name: 'ハンター' };
+    return { ...baseEnemy, vx: vx * 0.75, vy: vy * 0.75, r: 8, color: '#e11d48', name: 'HUNTER' };
   } else if (type === 'WARPER') {
-    return { ...baseEnemy, vx: vx * 0.85, vy: vy * 0.85, color: '#a855f7', name: 'ワーパー', selfWarpTimer: 240 };
+    return { ...baseEnemy, vx: vx * 0.85, vy: vy * 0.85, color: '#a855f7', name: 'WARPER', selfWarpTimer: 240 };
   } else if (type === 'SPLITTER') {
-    return { ...baseEnemy, vx: vx * 0.85, vy: vy * 0.85, r: 9.5, color: '#10b981', name: 'スプリッター', splitCooldown: 40 };
+    return { ...baseEnemy, vx: vx * 0.85, vy: vy * 0.85, r: 9.5, color: '#10b981', name: 'SPLITTER', splitCooldown: 40 };
   } else if (type === 'MINI') {
-    return { ...baseEnemy, vx: vx * 1.25, vy: vy * 1.25, r: 5, color: '#34d399', name: 'ミニセル', mergeCooldown: 80 };
+    return { ...baseEnemy, vx: vx * 1.25, vy: vy * 1.25, r: 5, color: '#34d399', name: 'MINI', mergeCooldown: 80 };
   } else if (type === 'RIM') {
-    return { ...baseEnemy, vx: vx * 1.15, vy: vy * 1.15, r: 7, color: '#facc15', name: 'リムランナー' };
+    return { ...baseEnemy, vx: vx * 1.15, vy: vy * 1.15, r: 7, color: '#facc15', name: 'RIMMER' };
   } else if (type === 'BOSS') {
     const bp = customPos || findSafeEnemySpawn(14);
     return {
@@ -746,28 +1030,27 @@ function createEnemyByType(type, baseSpeed, customPos=null, customVel=null) {
       vx: vx * 0.65, vy: vy * 0.65,
       r: 14,
       color: '#ef4444',
-      name: 'ギガボム(BOSS)',
+      name: 'GIGA BOSS',
       spitTimer: 200,
       chargeTimer: 0
     };
   } else if (type === 'FAST') {
-    return { ...baseEnemy, vx: vx * 1.25, vy: vy * 1.25, r: 6, color: '#38bdf8', name: 'コメット' };
+    return { ...baseEnemy, vx: vx * 1.25, vy: vy * 1.25, r: 6, color: '#38bdf8', name: 'COMET' };
   }
   return baseEnemy;
 }
 
 const allItemDefs = [
-  { type: 'SPEED_UP', icon: '⚡', name: 'ターボブースト' },
-  { type: 'FREEZE', icon: '❄', name: '絶対零度ストップ' },
-  { type: 'BOMB', icon: '💣', name: '殲滅ボム' },
-  { type: 'HEART', icon: '💖', name: 'ライフ回復' },
-  { type: 'SHIELD', icon: '🛡', name: '無敵バリア' },
-  { type: 'CUTTER', icon: '✂', name: '水平レーザー結線' },
-  { type: 'THORN', icon: '📌', name: '棘クリスタル' }, // 棘を発射して迎撃
-  { type: 'PANDORA', icon: '🎁', name: 'パンドラの箱' }
+  { type: 'SPEED_UP', icon: '⚡', name: 'TURBO' },
+  { type: 'FREEZE', icon: '❄', name: 'FREEZE' },
+  { type: 'BOMB', icon: '💣', name: 'BOMB' },
+  { type: 'HEART', icon: '💖', name: 'HEART' },
+  { type: 'SHIELD', icon: '🛡', name: 'SHIELD' },
+  { type: 'CUTTER', icon: '✂', name: 'LASER' },
+  { type: 'THORN', icon: '📌', name: 'NEEDLE' },
+  { type: 'PANDORA', icon: '🎁', name: 'PANDORA' }
 ];
 
-// --- 確実なアイテム空きセル探索（盤面が60%以上埋まっていても全マス探索で100%ヒット） ---
 function getAllValidEmptyCells(excludeItems = true) {
   const candidates = [];
   const occupied = new Set();
@@ -802,7 +1085,6 @@ function spawnRandomItem(customCell = null, specificType = null, flyingFrom = nu
     itDef = allItemDefs[Math.floor(Math.random() * allItemDefs.length)];
   }
 
-  // 飛翔アニメーション指定がある場合（パンドラの箱からの噴出）
   if (flyingFrom) {
     flyingItems.push({
       startX: flyingFrom.x,
@@ -836,7 +1118,19 @@ function spawnRandomItem(customCell = null, specificType = null, flyingFrom = nu
   return newItem;
 }
 
-function initStage(stg) {
+function computeCurrentAreaPercent() {
+  let claimedCount = 0;
+  let totalStageCells = 0;
+  for (let i = 0; i < GW * GH; i++) {
+    if (grid[i] !== ROCK) {
+      totalStageCells++;
+      if (grid[i] === CLAIMED) claimedCount++;
+    }
+  }
+  return Math.floor((claimedCount / Math.max(1, totalStageCells)) * 100);
+}
+
+function initStage(stg, playAudio = false) {
   grid.fill(EMPTY);
   items = [];
   flyingItems = [];
@@ -844,49 +1138,115 @@ function initStage(stg) {
   particles = [];
   activeThorns = [];
   player.speedDelay = player.baseDelay;
+  player.speedUpTimer = 0;
   player.invincibleTimer = 0;
+  player.freezeTimer = 0;
   player.warpCooldown = 0;
 
   isBoosting = false;
   heatMeter = 0;
   isOverheated = false;
+  enemySpeedMultiplier = 1.0;
+  enemySpeedEffectTimer = 0;
+  enemyFreezeTimer = 0;
 
-  stageTargetPercent = Math.min(80, 70 + Math.floor(stg / 2));
-  targetDisp.textContent = `${stageTargetPercent}%`;
+  isBonusStage = (stg % 5 === 0);
 
-  stageTheme = generateDynamicTheme();
-  const pSpawn = generateRandomTerrain(stg);
+  if (isBonusStage) {
+    // One-Shot Bonus Stage: Goal = +45% net capture in 1 shot, Perfect = +65% net capture
+    stageTargetPercent = 50;
+    bonusPerfectPercent = 70;
+    targetDisp.textContent = `${stageTargetPercent}%`;
+    stageTheme = generateDynamicTheme(true);
+    const pSpawn = generateBonusTerrain();
+    player.gx = pSpawn.x;
+    player.gy = pSpawn.y;
+    spawnPoint.x = pSpawn.x;
+    spawnPoint.y = pSpawn.y;
 
-  player.gx = pSpawn.x;
-  player.gy = pSpawn.y;
-  spawnPoint.x = pSpawn.x;
-  spawnPoint.y = pSpawn.y;
+    bonusInitialAreaPercent = computeCurrentAreaPercent();
 
-  // 敵の編成
-  enemies = [];
-  const baseSpeed = 1.55 + Math.min(1.2, stg * 0.08);
-  const pool = ['SPLITTER', 'SNAKE', 'HUNTER', 'WARPER', 'RIM', 'FAST'];
+    // Include 2 active foes in Bonus Stage (No life penalty if hit!)
+    enemies = [];
+    const bonusSpeed = 1.65 + Math.min(0.8, stg * 0.05);
+    enemies.push(createEnemyByType('FAST', bonusSpeed));
+    enemies.push(createEnemyByType('SNAKE', bonusSpeed));
+    initialEnemyCount = enemies.length;
 
-  if (stg % 3 === 0) {
-    enemies.push(createEnemyByType('BOSS', baseSpeed));
+    // Spawn 5 tactical items (no HEART so life doesn't over-heal)
+    const bonusItemPool = ['SHIELD', 'SPEED_UP', 'FREEZE', 'PANDORA'];
+    for (let i = 0; i < 5; i++) {
+      const pick = bonusItemPool[Math.floor(Math.random() * bonusItemPool.length)];
+      spawnRandomItem(null, pick);
+    }
+
+    showBanner("🎯 1-SHOT BONUS! CAPTURE 50%+ IN 1 TRY!", "#facc15");
+
+    if (playAudio) {
+      sfx.playBonusStart();
+      sfx.startBgm('BONUS', 560);
+    }
   } else {
-    enemies.push(createEnemyByType(Math.random() < 0.6 ? 'SPLITTER' : pool[Math.floor(Math.random() * pool.length)], baseSpeed));
-  }
+    stageTargetPercent = Math.min(80, 70 + Math.floor(stg / 2));
+    targetDisp.textContent = `${stageTargetPercent}%`;
+    stageTheme = generateDynamicTheme(false);
+    const pSpawn = generateRandomTerrain(stg);
 
-  if (stg >= 2 || Math.random() < 0.6) {
-    enemies.push(createEnemyByType(pool[Math.floor(Math.random() * pool.length)], baseSpeed));
-  }
-  if (stg >= 4) {
-    enemies.push(createEnemyByType(pool[Math.floor(Math.random() * pool.length)], baseSpeed));
-  }
+    player.gx = pSpawn.x;
+    player.gy = pSpawn.y;
+    spawnPoint.x = pSpawn.x;
+    spawnPoint.y = pSpawn.y;
 
-  // 確定で新アイテム「THORN」と「PANDORA」を配置
-  spawnRandomItem(null, 'THORN');
-  spawnRandomItem(null, 'PANDORA');
+    // Apply carry-over rewards from previous Bonus Stage if earned!
+    let carryMsgParts = [];
+    if (nextStageCarryOver.shieldFrames > 0) {
+      player.invincibleTimer = nextStageCarryOver.shieldFrames;
+      player.invincibleMax = nextStageCarryOver.shieldFrames;
+      nextStageCarryOver.shieldFrames = 0;
+      carryMsgParts.push("SHIELD");
+    }
+    if (nextStageCarryOver.turboFrames > 0) {
+      player.speedDelay = 1;
+      player.speedUpTimer = nextStageCarryOver.turboFrames;
+      player.speedUpMax = nextStageCarryOver.turboFrames;
+      nextStageCarryOver.turboFrames = 0;
+      carryMsgParts.push("TURBO");
+    }
 
-  const itemCount = 1 + Math.floor(Math.random() * 2);
-  for (let i = 0; i < itemCount; i++) {
-    spawnRandomItem();
+    enemies = [];
+    const baseSpeed = 1.55 + Math.min(1.2, stg * 0.08);
+    const pool = ['SPLITTER', 'SNAKE', 'HUNTER', 'WARPER', 'RIM', 'FAST'];
+
+    if (stg % 3 === 0) {
+      enemies.push(createEnemyByType('BOSS', baseSpeed));
+    } else {
+      enemies.push(createEnemyByType(Math.random() < 0.6 ? 'SPLITTER' : pool[Math.floor(Math.random() * pool.length)], baseSpeed));
+    }
+
+    if (stg >= 2 || Math.random() < 0.6) {
+      enemies.push(createEnemyByType(pool[Math.floor(Math.random() * pool.length)], baseSpeed));
+    }
+    if (stg >= 4) {
+      enemies.push(createEnemyByType(pool[Math.floor(Math.random() * pool.length)], baseSpeed));
+    }
+    initialEnemyCount = enemies.length;
+
+    spawnRandomItem(null, 'THORN');
+    spawnRandomItem(null, 'PANDORA');
+
+    const itemCount = 1 + Math.floor(Math.random() * 2);
+    for (let i = 0; i < itemCount; i++) {
+      spawnRandomItem();
+    }
+
+    if (carryMsgParts.length > 0) {
+      showBanner(`🎁 BONUS CARRY-OVER: ${carryMsgParts.join(' + ')}!`, "#facc15");
+    }
+
+    if (playAudio) {
+      sfx.playStageStart();
+      sfx.startBgm('NORMAL', 400);
+    }
   }
 
   player.vx = 0; player.vy = 0;
@@ -897,26 +1257,34 @@ function initStage(stg) {
 }
 
 function updateStats() {
-  let claimedCount = 0;
-  let totalStageCells = 0;
-  for (let i = 0; i < GW * GH; i++) {
-    if (grid[i] !== ROCK) {
-      totalStageCells++;
-      if (grid[i] === CLAIMED) claimedCount++;
-    }
-  }
-  currentAreaPercent = Math.floor((claimedCount / Math.max(1, totalStageCells)) * 100);
+  currentAreaPercent = computeCurrentAreaPercent();
   areaDisp.textContent = `${currentAreaPercent}%`;
-  stageDisp.innerHTML = `${currentStage} <small style="font-size:10px;color:#94a3b8;">(MAX ${highestStage})</small>`;
+
+  if (isBonusStage) {
+    topHeader.classList.add('bonus-mode');
+    stageLabel.textContent = '1-SHOT';
+    stageLabel.style.color = '#facc15';
+    stageDisp.textContent = `🎁 ${currentStage}`;
+    stageDisp.style.color = '#facc15';
+    areaLabel.innerHTML = `1-SHOT (GOAL <span id="target-disp">${stageTargetPercent}%</span>)`;
+  } else {
+    topHeader.classList.remove('bonus-mode');
+    stageLabel.textContent = 'STAGE';
+    stageLabel.style.color = '#94a3b8';
+    stageDisp.textContent = `${currentStage}`;
+    stageDisp.style.color = '#38bdf8';
+    areaLabel.innerHTML = `AREA (GOAL <span id="target-disp">${stageTargetPercent}%</span>)`;
+  }
+
   lifeDisp.textContent = '❤'.repeat(Math.max(0, lives));
   enemyDisp.textContent = `👾×${enemies.length}`;
 
-  // ヒートメーターUI更新
+  // Heat Meter UI
   const pct = Math.floor(heatMeter);
   skillBarFill.style.width = `${pct}%`;
 
   if (isOverheated) {
-    boostStatusTitle.textContent = "🔥 OVERHEAT! (強制冷却中)";
+    boostStatusTitle.textContent = "🔥 OVERHEAT! (COOLING)";
     boostStatusTitle.style.color = "#ef4444";
     burstStatusText.textContent = `HOT ${pct}%`;
     burstStatusText.style.color = "#ef4444";
@@ -925,11 +1293,11 @@ function updateStats() {
     boostBtn.classList.remove('active');
   } else {
     skillBarFill.classList.remove('overheated');
-    boostStatusTitle.textContent = "⚡ エンジン熱量 (HEAT)";
+    boostStatusTitle.textContent = "⚡ ENGINE HEAT";
     boostStatusTitle.style.color = "#94a3b8";
 
     if (isBoosting) {
-      burstStatusText.textContent = `BOOSTING! ${pct}%`;
+      burstStatusText.textContent = `BOOST ${pct}%`;
       burstStatusText.style.color = "#f59e0b";
       boostBtn.classList.add('active');
     } else {
@@ -946,12 +1314,12 @@ function onEnemyKilled(e, spawnedMiniList) {
   screenShake = 8;
   spawnParticles(e.x, e.y, e.color, 24);
   if (e.type === 'SPLITTER') {
-    showBanner(`💥 スプリッターが分裂した！`, '#10b981');
+    showBanner(`💥 SPLITTER DIVIDED!`, '#10b981');
     const baseSpeed = 1.6 + Math.min(1.2, currentStage * 0.08);
     spawnedMiniList.push(createEnemyByType('MINI', baseSpeed, { x: e.x - 6, y: e.y }, { vx: -1.4, vy: -1.2 }));
     spawnedMiniList.push(createEnemyByType('MINI', baseSpeed, { x: e.x + 6, y: e.y }, { vx: 1.4, vy: 1.2 }));
   } else {
-    showBanner(`【撃破!!】${e.name} を囲んで倒した！`, '#f43f5e');
+    showBanner(`💀 SLAIN: ${e.name}!`, '#f43f5e');
   }
 }
 
@@ -981,11 +1349,10 @@ function isEnemyEnclosed(e) {
   return (grid[centerGy * GW + centerGx] === CLAIMED) || (enclosedCount >= 5);
 }
 
-// 棘（Thorn）の発射処理
 function spawnSpikeNeedles(originGx, originGy) {
   sfx.playThornSpawn();
   screenShake = 6;
-  showBanner("📌 棘クリスタル起動！ 誘導針が敵を迎撃に向かう！", "#38bdf8");
+  showBanner("📌 HOMING NEEDLES LAUNCHED!", "#38bdf8");
 
   const startX = originGx * CELL_SIZE + CELL_SIZE / 2;
   const startY = originGy * CELL_SIZE + CELL_SIZE / 2;
@@ -1006,7 +1373,6 @@ function spawnSpikeNeedles(originGx, originGy) {
   }
 }
 
-// 領土確定・包囲計算（安全なアイテム処理パイプライン）
 function fillEnclosedArea() {
   const prevPercent = currentAreaPercent;
   player.trail.forEach(pt => { grid[pt.y * GW + pt.x] = CLAIMED; });
@@ -1060,7 +1426,6 @@ function fillEnclosedArea() {
     }
   }
 
-  // 岩の完全包囲粉砕チェック
   let rocksCleared = false;
   for (let y = 0; y < GH; y++) {
     for (let x = 0; x < GW; x++) {
@@ -1090,7 +1455,7 @@ function fillEnclosedArea() {
   }
   if (rocksCleared) {
     screenShake = 5;
-    showBanner("🪨 邪魔な岩礁を包囲粉砕！", "#38bdf8");
+    showBanner("🪨 ROCKS CRUSHED!", "#38bdf8");
   }
 
   const finalEnemies = [];
@@ -1107,9 +1472,6 @@ function fillEnclosedArea() {
   });
   enemies = finalEnemies;
 
-  // --- アイテムの安全な回収と発動 ---
-  // filterの内部で新アイテムをpushすると配列の参照が破壊・即死するため、
-  // 獲得されたアイテムをまずリストアップし、その後で安全に適用します。
   const collectedItems = [];
   const remainingItems = [];
   for (let i = 0; i < items.length; i++) {
@@ -1122,12 +1484,10 @@ function fillEnclosedArea() {
   }
   items = remainingItems;
 
-  // 回収したアイテムを順番に発動
   collectedItems.forEach(it => {
     applyItem(it);
   });
 
-  // 保留されていた新規アイテム（パンドラで生成されたもの等）を安全に展開
   if (pendingItemsToSpawn.length > 0) {
     pendingItemsToSpawn.forEach(task => {
       spawnRandomItem(null, task.type, task.from);
@@ -1146,7 +1506,12 @@ function fillEnclosedArea() {
   sfx.playCut();
   updateStats();
 
-  // 大包囲による熱量冷却ボーナス
+  // If Bonus Stage: 1-Shot Challenge ends immediately on first capture!
+  if (isBonusStage) {
+    resolveBonusChallenge(false);
+    return;
+  }
+
   const gainedPercent = currentAreaPercent - prevPercent;
   if (gainedPercent >= 8) {
     heatMeter = Math.max(0, heatMeter - 45);
@@ -1154,19 +1519,111 @@ function fillEnclosedArea() {
       isOverheated = false;
       sfx.playCooldownComplete();
     }
-    showBanner(`❄ 大包囲ボーナス！ (+${gainedPercent}%) エンジン熱を急速冷却！`, "#38bdf8");
+    showBanner(`❄ BIG CAPTURE (+${gainedPercent}%) HEAT COOLED!`, "#38bdf8");
   }
-
-  if (enemies.length === 0) showBanner("👾 敵を全滅！ステージ完全制覇！", "#38bdf8");
 
   if (currentAreaPercent >= stageTargetPercent || enemies.length === 0) {
     handleStageClear();
   }
 }
 
-// パンドラの箱の効果
+// Resolve 1-Shot Bonus Stage (Either by completing 1 capture OR failing/getting hit)
+function resolveBonusChallenge(failedByHazard = false, failReason = "") {
+  if (!isPlaying) return;
+  isPlaying = false;
+  touchGuide.active = false;
+  isBoosting = false;
+  sfx.stopBgm();
+
+  const clearedStage = currentStage;
+  currentStage++;
+
+  const captured = failedByHazard ? 0 : currentAreaPercent;
+  const isPerfect = !failedByHazard && (captured >= bonusPerfectPercent);
+  const isGoalMet = !failedByHazard && (captured >= stageTargetPercent);
+
+  let titleText = "";
+  let reasonSummary = "";
+  let resultBadge = "";
+  let rewardText = "";
+
+  if (isPerfect) {
+    sfx.playClear();
+    lives = Math.min(5, lives + 1);
+    nextStageCarryOver.shieldFrames = 480; // 8.0s Shield in next stage
+    nextStageCarryOver.turboFrames = 480;  // 8.0s Turbo in next stage
+    updateStats();
+
+    titleText = `👑 BONUS ${clearedStage} PERFECT!`;
+    reasonSummary = "Incredible 1-Shot Capture!";
+    resultBadge = `<span class="clear-tag tag-bonus">PERFECT 70%+</span>`;
+    rewardText = `❤ +1 LIFE & 8s SHIELD+TURBO`;
+  } else if (isGoalMet) {
+    sfx.playClear();
+    lives = Math.min(5, lives + 1);
+    updateStats();
+
+    titleText = `🎁 BONUS ${clearedStage} SUCCESS!`;
+    reasonSummary = "1-Shot Goal Achieved!";
+    resultBadge = `<span class="clear-tag tag-success">GOAL MET</span>`;
+    rewardText = `❤ +1 EXTRA LIFE`;
+  } else {
+    sfx.playBonusMiss();
+    titleText = `💨 BONUS ${clearedStage} MISSED`;
+    reasonSummary = failedByHazard
+      ? `${failReason} (No Life Lost!)`
+      : `Captured ${captured}% — Needed ${stageTargetPercent}% (No Life Lost!)`;
+    resultBadge = `<span class="clear-tag tag-info">NO PENALTY</span>`;
+    rewardText = `NONE`;
+  }
+
+  ovTitle.textContent = titleText;
+  ovDesc.textContent = reasonSummary;
+
+  clearStatsBox.innerHTML = `
+    <div class="clear-stat-row">
+      <span class="clear-stat-label">🎯 1-SHOT AREA</span>
+      <span class="clear-stat-val">${captured}% <small style="color:#64748b;">/ ${stageTargetPercent}% (70% MAX)</small>${resultBadge}</span>
+    </div>
+    <div class="clear-stat-row">
+      <span class="clear-stat-label">🏆 REWARD</span>
+      <span class="clear-stat-val" style="color:${isGoalMet ? '#facc15' : '#94a3b8'};">${rewardText}</span>
+    </div>
+  `;
+  clearStatsBox.style.display = 'flex';
+  featureBadges.style.display = 'none';
+
+  startBtn.textContent = `NEXT: STAGE ${currentStage}`;
+  overlay.style.display = 'flex';
+}
+
+function executeLaserCut(gx, gy, forceDiagonal = null) {
+  const isDiagonal = (forceDiagonal !== null) ? forceDiagonal : (Math.random() < 0.5);
+  if (isDiagonal) {
+    for (let d = -Math.max(GW, GH); d <= Math.max(GW, GH); d++) {
+      const x1 = gx + d, y1 = gy + d;
+      if (x1 >= 1 && x1 < GW - 1 && y1 >= 1 && y1 < GH - 1 && grid[y1 * GW + x1] !== ROCK) {
+        grid[y1 * GW + x1] = CLAIMED;
+      }
+      const x2 = gx + d, y2 = gy - d;
+      if (x2 >= 1 && x2 < GW - 1 && y2 >= 1 && y2 < GH - 1 && grid[y2 * GW + x2] !== ROCK) {
+        grid[y2 * GW + x2] = CLAIMED;
+      }
+    }
+    showBanner("⚔ X-LASER SLASH!", "#22c55e");
+  } else {
+    for (let x = 1; x < GW - 1; x++) {
+      if (grid[gy * GW + x] !== ROCK) grid[gy * GW + x] = CLAIMED;
+    }
+    for (let y = 1; y < GH - 1; y++) {
+      if (grid[y * GW + gx] !== ROCK) grid[y * GW + gx] = CLAIMED;
+    }
+    showBanner("✂ CROSS LASER CUT!", "#22c55e");
+  }
+}
+
 function triggerPandoraChaos(it) {
-  const pandoraRoll = Math.floor(Math.random() * 8);
+  const pandoraRoll = Math.floor(Math.random() * 10);
   const originPos = {
     x: it.gx * CELL_SIZE + CELL_SIZE / 2,
     y: it.gy * CELL_SIZE + CELL_SIZE / 2
@@ -1188,7 +1645,7 @@ function triggerPandoraChaos(it) {
       }
     }
     spawnParticles(cx * CELL_SIZE, cy * CELL_SIZE, '#facc15', 35);
-    showBanner("🌟 パンドラ【超新星爆発】超広範囲の領土を一掃占領！", "#facc15");
+    showBanner("🌟 PANDORA: SUPERNOVA BLAST!", "#facc15");
 
   } else if (pandoraRoll === 1) {
     sfx.playDebuff();
@@ -1209,26 +1666,22 @@ function triggerPandoraChaos(it) {
       }
     }
     spawnParticles(rx * CELL_SIZE, ry * CELL_SIZE, '#a855f7', 25);
-    showBanner("🌋 パンドラ【大地の呪い】領土が侵食され消失！", "#c084fc");
+    showBanner("🌋 PANDORA: LAND EROSION!", "#c084fc");
 
   } else if (pandoraRoll === 2) {
-    // ★パンドラ財宝の雨: 確実に3〜5個のアイテムを放物線アニメーションで飛ばす
     sfx.playBuff();
-    const spawnCount = 3 + Math.floor(Math.random() * 3); // 3〜5個
+    const spawnCount = 3 + Math.floor(Math.random() * 3);
     const availableCells = getAllValidEmptyCells(true);
 
     if (availableCells.length > 0) {
-      // ランダムにセルをシャッフル
       availableCells.sort(() => Math.random() - 0.5);
       const actualCount = Math.min(spawnCount, availableCells.length);
-
       for (let i = 0; i < actualCount; i++) {
-        const targetCell = availableCells[i];
-        spawnRandomItem(targetCell, null, originPos);
+        spawnRandomItem(availableCells[i], null, originPos);
       }
-      showBanner(`💎 パンドラ【財宝の雨】${actualCount}個の秘宝が盤面に舞い散った！`, "#38bdf8");
+      showBanner(`💎 PANDORA: +${actualCount} ITEMS SPAWNED!`, "#38bdf8");
     } else {
-      showBanner("💎 パンドラ【財宝の雨】しかし出現する空き地がない！", "#94a3b8");
+      showBanner("💎 PANDORA: NO EMPTY SPACE!", "#94a3b8");
     }
 
   } else if (pandoraRoll === 3) {
@@ -1238,43 +1691,79 @@ function triggerPandoraChaos(it) {
     const types = ['FAST', 'HUNTER', 'SNAKE', 'RIM'];
     let added = 0;
     for (let i = 0; i < 2; i++) {
-      if (enemies.length < 6) {
+      if (enemies.length < 7) {
         enemies.push(createEnemyByType(types[Math.floor(Math.random() * types.length)], baseSpeed));
         added++;
       }
     }
-    showBanner(`🚨 パンドラ【凶宴】空間が裂け、敵が${added}体追加召喚された！`, "#ef4444");
+    showBanner(`🚨 PANDORA: +${added} FOES SUMMONED!`, "#ef4444");
 
   } else if (pandoraRoll === 4) {
-    sfx.playBuff();
-    heatMeter = 0;
-    isOverheated = false;
-    showBanner("⚡ パンドラ【冷却オーバードライブ】エンジン完全冷却！", "#facc15");
+    sfx.playOverheat();
+    screenShake = 9;
+    heatMeter = 100;
+    isOverheated = true;
+    isBoosting = false;
+    spawnParticles(player.gx * CELL_SIZE, player.gy * CELL_SIZE, '#ef4444', 25);
+    showBanner("🔥 PANDORA: ENGINE STALL (OVERHEAT)!", "#ef4444");
 
   } else if (pandoraRoll === 5) {
     sfx.playBuff();
     screenShake = 6;
-    for (let x = 0; x < GW; x++) {
-      if (grid[it.gy * GW + x] !== ROCK) grid[it.gy * GW + x] = CLAIMED;
-    }
-    for (let y = 0; y < GH; y++) {
-      if (grid[y * GW + it.gx] !== ROCK) grid[y * GW + it.gx] = CLAIMED;
-    }
-    showBanner("✂ パンドラ【十文字レーザー】十字ラインを一網打尽！", "#22c55e");
+    executeLaserCut(it.gx, it.gy);
 
   } else if (pandoraRoll === 6) {
-    sfx.playHit();
+    sfx.playBuff();
+    const addFrames = 360;
+    const capFrames = 720;
+    const wasSlow = (enemySpeedEffectTimer > 0 && enemySpeedMultiplier < 1.0);
+    enemySpeedMultiplier = 0.5;
+    enemySpeedEffectTimer = wasSlow ? Math.min(capFrames, enemySpeedEffectTimer + addFrames) : addFrames;
+    enemySpeedEffectMax = Math.max(addFrames, enemySpeedEffectTimer);
+    const sec = (enemySpeedEffectTimer / 60).toFixed(1);
+    showBanner(`⏳ PANDORA: FOE SLOW (${sec}s)!`, "#38bdf8");
+
+  } else if (pandoraRoll === 7) {
+    sfx.playDebuff();
     screenShake = 7;
-    const mx = 8 + Math.floor(Math.random() * (GW - 16));
-    const my = 12 + Math.floor(Math.random() * (GH - 24));
-    placeRockCluster(mx, my, 4);
-    spawnParticles(mx * CELL_SIZE, my * CELL_SIZE, '#64748b', 24);
-    showBanner("🪨 パンドラ【隕石飛来】アステロイドが落着！", "#94a3b8");
+    const addFrames = 300;
+    const capFrames = 540;
+    const wasFast = (enemySpeedEffectTimer > 0 && enemySpeedMultiplier > 1.0);
+    enemySpeedMultiplier = 2.0;
+    enemySpeedEffectTimer = wasFast ? Math.min(capFrames, enemySpeedEffectTimer + addFrames) : addFrames;
+    enemySpeedEffectMax = Math.max(addFrames, enemySpeedEffectTimer);
+    const sec = (enemySpeedEffectTimer / 60).toFixed(1);
+    showBanner(`⏩ PANDORA: FOE 2X SPEED (${sec}s)!`, "#f97316");
+
+  } else if (pandoraRoll === 8) {
+    sfx.playBuff();
+    screenShake = 8;
+    const pool = ['SPLITTER', 'SNAKE', 'HUNTER', 'WARPER', 'RIM', 'FAST'];
+    const baseSpeed = 1.55 + Math.min(1.2, currentStage * 0.08);
+    enemies = enemies.map(oldE => {
+      if (oldE.type === 'BOSS') return oldE;
+      const candidates = pool.filter(t => t !== oldE.type);
+      const nextType = candidates[Math.floor(Math.random() * candidates.length)];
+      spawnParticles(oldE.x, oldE.y, '#a855f7', 16);
+      return createEnemyByType(nextType, baseSpeed, { x: oldE.x, y: oldE.y });
+    });
+    showBanner("🎭 PANDORA: ALL FOES MORPHED!", "#c084fc");
 
   } else {
-    sfx.playBuff();
-    lives = Math.min(5, lives + 2);
-    showBanner("💖 パンドラ【生命の奇跡】ライフが2つ回復！", "#ec4899");
+    sfx.playKill();
+    screenShake = 10;
+    if (enemies.length > 0) {
+      const killCount = Math.min(3, enemies.length);
+      for (let k = 0; k < killCount; k++) {
+        const idx = Math.floor(Math.random() * enemies.length);
+        const dead = enemies.splice(idx, 1)[0];
+        spawnParticles(dead.x, dead.y, dead.color, 28);
+      }
+      showBanner(`💀 PANDORA: REAPER (${killCount} SLAIN)!`, "#f43f5e");
+    } else {
+      lives = Math.min(5, lives + 1);
+      showBanner("💖 PANDORA: +1 EXTRA LIFE!", "#ec4899");
+    }
   }
 }
 
@@ -1282,45 +1771,51 @@ function applyItem(it) {
   spawnParticles(it.gx * CELL_SIZE + CELL_SIZE / 2, it.gy * CELL_SIZE + CELL_SIZE / 2, '#facc15', 15);
   if (it.type === 'SPEED_UP') {
     sfx.playBuff();
+    const addFrames = 420;
+    const capFrames = 900;
+    const isExtended = player.speedUpTimer > 0;
     player.speedDelay = 1;
-    setTimeout(() => { player.speedDelay = player.baseDelay; }, 7000);
-    showBanner("⚡ ターボブースト！(7秒間基礎巡航速度UP)", "#facc15");
+    player.speedUpTimer = Math.min(capFrames, player.speedUpTimer + addFrames);
+    player.speedUpMax = Math.max(addFrames, player.speedUpTimer);
+    const sec = (player.speedUpTimer / 60).toFixed(1);
+    showBanner(isExtended ? `⚡ TURBO EXTENDED (${sec}s)` : `⚡ TURBO SPEED (${sec}s)!`, "#facc15");
+
   } else if (it.type === 'FREEZE') {
     sfx.playBuff();
-    enemies.forEach(e => { e.savedVx = e.vx; e.savedVy = e.vy; e.vx = 0; e.vy = 0; });
-    setTimeout(() => {
-      enemies.forEach(e => {
-        if (e.vx === 0 && e.vy === 0) {
-          e.vx = e.savedVx || 1.5;
-          e.vy = e.savedVy || 1.5;
-        }
-      });
-    }, 4500);
-    showBanner("❄ 絶対零度！敵が4.5秒間完全停止！", "#38bdf8");
+    const addFrames = 270;
+    const capFrames = 600;
+    const isExtended = enemyFreezeTimer > 0;
+    enemyFreezeTimer = Math.min(capFrames, enemyFreezeTimer + addFrames);
+    enemyFreezeMax = Math.max(addFrames, enemyFreezeTimer);
+    const sec = (enemyFreezeTimer / 60).toFixed(1);
+    showBanner(isExtended ? `❄ FREEZE EXTENDED (${sec}s)` : `❄ FOES FROZEN (${sec}s)!`, "#38bdf8");
+
   } else if (it.type === 'BOMB') {
     sfx.playKill();
     screenShake = 8;
     if (enemies.length > 0) {
       const dead = enemies.pop();
       spawnParticles(dead.x, dead.y, dead.color, 25);
-      showBanner(`💣 ボム炸裂！ ${dead.name} を粉砕！`, "#f97316");
+      showBanner(`💣 BOMB: ${dead.name} DESTROYED!`, "#f97316");
     }
   } else if (it.type === 'HEART') {
     sfx.playBuff();
     lives = Math.min(5, lives + 1);
-    showBanner("💖 ライフが1つ回復した！", "#f43f5e");
+    showBanner("💖 LIFE +1!", "#f43f5e");
   } else if (it.type === 'SHIELD') {
     sfx.playBuff();
-    player.invincibleTimer = 300;
-    showBanner("🛡 無敵バリア！(5秒間敵を弾く)", "#a855f7");
+    const addFrames = 300;
+    const capFrames = 720;
+    const isExtended = player.invincibleTimer > 0;
+    player.invincibleTimer = Math.min(capFrames, player.invincibleTimer + addFrames);
+    player.invincibleMax = Math.max(addFrames, player.invincibleTimer);
+    const sec = (player.invincibleTimer / 60).toFixed(1);
+    showBanner(isExtended ? `🛡 SHIELD EXTENDED (${sec}s)` : `🛡 SHIELD ACTIVE (${sec}s)!`, "#a855f7");
+
   } else if (it.type === 'CUTTER') {
     sfx.playBuff();
-    for (let x = 2; x < GW - 2; x++) {
-      if (grid[it.gy * GW + x] === EMPTY || grid[it.gy * GW + x] === MUD) {
-        grid[it.gy * GW + x] = CLAIMED;
-      }
-    }
-    showBanner("✂ 水平カッターで横ラインを領土化！", "#22c55e");
+    screenShake = 5;
+    executeLaserCut(it.gx, it.gy);
   } else if (it.type === 'THORN') {
     spawnSpikeNeedles(it.gx, it.gy);
   } else if (it.type === 'PANDORA') {
@@ -1330,23 +1825,72 @@ function applyItem(it) {
 }
 
 function handleStageClear() {
+  if (!isPlaying) return;
   isPlaying = false;
   touchGuide.active = false;
   isBoosting = false;
+  sfx.stopBgm();
   sfx.playClear();
-  currentStage++;
-  if (currentStage > highestStage) highestStage = currentStage;
 
-  ovTitle.textContent = `🎉 STAGE ${currentStage - 1} CLEAR!`;
-  ovDesc.textContent = `占領率 ${currentAreaPercent}% 達成！
-次のステージへ進みます。
-オーバーヒートに気をつけてブーストを活用しよう！`;
-  startBtn.textContent = `STAGE ${currentStage} へ進む`;
+  const clearedStage = currentStage;
+  currentStage++;
+
+  const isAreaCleared = currentAreaPercent >= stageTargetPercent;
+  const isEnemyWiped = enemies.length === 0;
+
+  let titleText = `STAGE ${clearedStage} CLEAR!`;
+  let reasonSummary = "";
+  let areaBadgeHtml = "";
+  let enemyBadgeHtml = "";
+
+  if (isAreaCleared && isEnemyWiped) {
+    titleText = `👑 STAGE ${clearedStage} PERFECT!`;
+    reasonSummary = "Area Goal & All Foes Eliminated!";
+    areaBadgeHtml = `<span class="clear-tag tag-success">GOAL MET</span>`;
+    enemyBadgeHtml = `<span class="clear-tag tag-wipeout">WIPEOUT</span>`;
+  } else if (isEnemyWiped) {
+    titleText = `💥 STAGE ${clearedStage} WIPEOUT!`;
+    reasonSummary = "Cleared by Eliminating All Foes!";
+    areaBadgeHtml = `<span class="clear-tag tag-info">EARLY CLEAR</span>`;
+    enemyBadgeHtml = `<span class="clear-tag tag-wipeout">WIPEOUT</span>`;
+  } else {
+    titleText = `🎉 STAGE ${clearedStage} AREA CLEAR!`;
+    reasonSummary = "Cleared by Reaching Area Goal!";
+    areaBadgeHtml = `<span class="clear-tag tag-success">GOAL MET</span>`;
+    enemyBadgeHtml = `<span class="clear-tag tag-info">${enemies.length} LEFT</span>`;
+  }
+
+  ovTitle.textContent = titleText;
+  ovDesc.textContent = reasonSummary;
+
+  clearStatsBox.innerHTML = `
+    <div class="clear-stat-row">
+      <span class="clear-stat-label">🗺 AREA</span>
+      <span class="clear-stat-val">${currentAreaPercent}% <small style="color:#64748b;">/ ${stageTargetPercent}%</small>${areaBadgeHtml}</span>
+    </div>
+    <div class="clear-stat-row">
+      <span class="clear-stat-label">👾 FOES</span>
+      <span class="clear-stat-val">${enemies.length} / ${initialEnemyCount}${enemyBadgeHtml}</span>
+    </div>
+  `;
+  clearStatsBox.style.display = 'flex';
+  featureBadges.style.display = 'none';
+
+  const nextIsBonus = (currentStage % 5 === 0);
+  startBtn.textContent = nextIsBonus ? `🎯 1-SHOT BONUS ${currentStage}` : `NEXT: STAGE ${currentStage}`;
   overlay.style.display = 'flex';
 }
 
 function handleDeath() {
   if (player.invincibleTimer > 0) return;
+
+  // On Bonus Stage: No life loss! Simply end the 1-Shot challenge
+  if (isBonusStage) {
+    screenShake = 8;
+    spawnParticles(player.gx * CELL_SIZE, player.gy * CELL_SIZE, '#fde047', 18);
+    resolveBonusChallenge(true, "Hit by Foe!");
+    return;
+  }
 
   sfx.playHit();
   screenShake = 10;
@@ -1363,15 +1907,37 @@ function handleDeath() {
   if (lives <= 0) {
     isPlaying = false;
     touchGuide.active = false;
+    sfx.stopBgm();
+    sfx.playGameOver();
     ovTitle.textContent = 'GAME OVER';
-    ovDesc.textContent = `到達ステージ: STAGE ${currentStage} (最高記録: STAGE ${highestStage})
-ブースト加速中も無敵ではないため、敵の進路予測が重要です！`;
-    startBtn.textContent = 'STAGE 1 から再挑戦';
+    ovDesc.textContent = `Reached STAGE ${currentStage}`;
+
+    clearStatsBox.innerHTML = `
+      <div class="clear-stat-row">
+        <span class="clear-stat-label">🗺 FINAL AREA</span>
+        <span class="clear-stat-val">${currentAreaPercent}% <small style="color:#64748b;">/ ${stageTargetPercent}%</small></span>
+      </div>
+      <div class="clear-stat-row">
+        <span class="clear-stat-label">👾 REMAINING</span>
+        <span class="clear-stat-val">${enemies.length} FOES</span>
+      </div>
+    `;
+    clearStatsBox.style.display = 'flex';
+    featureBadges.style.display = 'none';
+
+    startBtn.textContent = 'RETRY STAGE 1';
     overlay.style.display = 'flex';
     currentStage = 1;
     lives = 3;
+    nextStageCarryOver.shieldFrames = 0;
+    nextStageCarryOver.turboFrames = 0;
   } else {
-    player.invincibleTimer = 90;
+    player.freezeMax = 90;
+    player.freezeTimer = 90;
+    player.invincibleTimer = Math.max(player.invincibleTimer, 150);
+    player.invincibleMax = Math.max(player.invincibleMax, player.invincibleTimer);
+    showBanner("⚠ RESPAWNED! 1.5s SAFETY LOCK", "#facc15");
+
     let found = false;
     for (let r = 0; r < Math.max(GW, GH) && !found; r++) {
       for (let dy = -r; dy <= r && !found; dy++) {
@@ -1396,12 +1962,37 @@ function handleDeath() {
   }
 }
 
-// プレイヤー更新＆オーバーヒート・熱力学シミュレーション
 function updatePlayer() {
-  if (player.invincibleTimer > 0) player.invincibleTimer--;
+  if (player.invincibleTimer > 0) {
+    player.invincibleTimer--;
+    if (player.invincibleTimer > 0 && player.invincibleTimer <= 90 && player.invincibleTimer % 30 === 0) {
+      sfx.playEffectTick();
+    }
+  }
+
+  if (player.speedUpTimer > 0) {
+    player.speedUpTimer--;
+    if (player.speedUpTimer > 0 && player.speedUpTimer <= 90 && player.speedUpTimer % 30 === 0) {
+      sfx.playEffectTick();
+    }
+    if (player.speedUpTimer === 0) {
+      player.speedDelay = player.baseDelay;
+    }
+  }
+
   if (player.warpCooldown > 0) player.warpCooldown--;
 
-  // ヒートメーター＆オーバーヒートの処理
+  if (player.freezeTimer > 0) {
+    player.freezeTimer--;
+    player.vx = 0;
+    player.vy = 0;
+    player.nextVx = 0;
+    player.nextVy = 0;
+    isBoosting = false;
+    updateStats();
+    return;
+  }
+
   if (isBoosting && !isOverheated) {
     heatMeter += HEAT_GENERATE_RATE;
     if (Math.random() < 0.35) {
@@ -1413,7 +2004,12 @@ function updatePlayer() {
       isBoosting = false;
       sfx.playOverheat();
       screenShake = 6;
-      showBanner("🔥 OVERHEAT!! ブースト使用不可＆冷却中！", "#ef4444");
+      if (isBonusStage && !player.inClaimed) {
+        // Overheating while drawing trail in 1-Shot Bonus Stage ends the challenge (no life lost)
+        resolveBonusChallenge(true, "Engine Overheated!");
+        return;
+      }
+      showBanner("🔥 OVERHEAT! BOOST LOCKED!", "#ef4444");
     }
   } else {
     const coolingRate = isOverheated ? HEAT_COOL_PENALTY : HEAT_COOL_NORMAL;
@@ -1422,7 +2018,7 @@ function updatePlayer() {
       if (isOverheated && heatMeter === 0) {
         isOverheated = false;
         sfx.playCooldownComplete();
-        showBanner("❄ 冷却完了！ ブーストが再使用可能になりました！", "#38bdf8");
+        showBanner("❄ COOLED! BOOST READY!", "#38bdf8");
       }
     }
   }
@@ -1459,7 +2055,6 @@ function updatePlayer() {
   player.gx = nx;
   player.gy = ny;
 
-  // ポータル通過
   if (portals.length === 2 && player.warpCooldown === 0) {
     const p0 = portals[0], p1 = portals[1];
     if (Math.hypot(player.gx - p0.gx, player.gy - p0.gy) <= 2) {
@@ -1490,7 +2085,6 @@ function updatePlayer() {
   updateStats();
 }
 
-// 棘（Thorn）の挙動＆敵への命中判定
 function updateThorns() {
   for (let i = activeThorns.length - 1; i >= 0; i--) {
     const th = activeThorns[i];
@@ -1541,14 +2135,14 @@ function updateThorns() {
         sfx.playKill();
         screenShake = 7;
         spawnParticles(e.x, e.y, '#f59e0b', 26);
-        showBanner(`📌 棘が命中！ ${e.name} を迎撃破壊！`, "#f59e0b");
+        showBanner(`📌 NEEDLE HIT: ${e.name} SLAIN!`, "#f59e0b");
 
         enemies.splice(j, 1);
         activeThorns.splice(i, 1);
         hitEnemy = true;
         updateStats();
 
-        if (enemies.length === 0) handleStageClear();
+        if (!isBonusStage && enemies.length === 0) handleStageClear();
         break;
       }
     }
@@ -1556,20 +2150,17 @@ function updateThorns() {
   }
 }
 
-// 飛翔中アイテムの更新（放物線を描いて着地し実体化）
 function updateFlyingItems() {
   for (let i = flyingItems.length - 1; i >= 0; i--) {
     const fi = flyingItems[i];
     fi.progress += fi.speed;
 
-    // 線形補間 + 放物線
     const t = Math.min(1.0, fi.progress);
     fi.x = fi.startX + (fi.targetX - fi.startX) * t;
     const baseLinearY = fi.startY + (fi.targetY - fi.startY) * t;
     const arc = Math.sin(t * Math.PI) * fi.arcHeight;
     fi.y = baseLinearY - arc;
 
-    // 飛翔の軌跡パーティクル
     if (Math.random() < 0.4) {
       particles.push({
         x: fi.x, y: fi.y,
@@ -1581,7 +2172,6 @@ function updateFlyingItems() {
       });
     }
 
-    // 着地判定
     if (fi.progress >= 1.0) {
       sfx.playItemPop();
       spawnParticles(fi.targetX, fi.targetY, '#38bdf8', 12);
@@ -1599,11 +2189,32 @@ function updateFlyingItems() {
 }
 
 function updateEnemies() {
+  if (enemyFreezeTimer > 0) {
+    enemyFreezeTimer--;
+    if (enemyFreezeTimer > 0 && enemyFreezeTimer <= 90 && enemyFreezeTimer % 30 === 0) {
+      sfx.playEffectTick();
+    }
+    if (enemyFreezeTimer === 0) {
+      showBanner("❄ FOES UNFROZEN!", "#38bdf8");
+    }
+    return;
+  }
+
+  if (enemySpeedEffectTimer > 0) {
+    enemySpeedEffectTimer--;
+    if (enemySpeedEffectTimer > 0 && enemySpeedEffectTimer <= 90 && enemySpeedEffectTimer % 30 === 0) {
+      sfx.playEffectTick();
+    }
+    if (enemySpeedEffectTimer === 0) {
+      enemySpeedMultiplier = 1.0;
+      showBanner("⏱ FOE SPEED NORMALIZED", "#94a3b8");
+    }
+  }
+
   const pRealX = player.gx * CELL_SIZE + CELL_SIZE / 2;
   const pRealY = player.gy * CELL_SIZE + CELL_SIZE / 2;
 
-  // 線を引いて出撃中の近接危険アラート
-  if (!player.inClaimed && player.trail.length > 0) {
+  if (!player.inClaimed && player.trail.length > 0 && enemies.length > 0) {
     let closestEnemyDist = Infinity;
     for (const e of enemies) {
       const d = Math.hypot(e.x - pRealX, e.y - pRealY);
@@ -1618,7 +2229,6 @@ function updateEnemies() {
     }
   }
 
-  // ボスの吐き出し攻撃
   enemies.forEach(e => {
     if (e.type === 'BOSS') {
       e.spitTimer--;
@@ -1635,12 +2245,12 @@ function updateEnemies() {
         const spitRoll = Math.random();
         if (spitRoll < 0.38) {
           spawnRandomItem(null, null, { x: e.x, y: e.y });
-          showBanner("👑 ボスが秘宝アイテムを吐き出した！", "#38bdf8");
+          showBanner("👑 BOSS DROPPED ITEM!", "#38bdf8");
         } else if (spitRoll < 0.72) {
           const rx = Math.max(3, Math.min(GW - 4, Math.floor(e.x / CELL_SIZE)));
           const ry = Math.max(3, Math.min(GH - 4, Math.floor(e.y / CELL_SIZE)));
           placeRockCluster(rx, ry, 2);
-          showBanner("👑 ボスが巨石を吐き出して障害物を形成！", "#94a3b8");
+          showBanner("👑 BOSS SPAWNED ROCKS!", "#94a3b8");
         } else {
           if (enemies.length < 7) {
             const types = ['FAST', 'SNAKE'];
@@ -1648,14 +2258,13 @@ function updateEnemies() {
             const baseSpeed = 1.6 + Math.min(1.0, currentStage * 0.08);
             const baby = createEnemyByType(spawnedType, baseSpeed, { x: e.x, y: e.y }, { vx: -e.vx * 1.3, vy: -e.vy * 1.3 });
             enemies.push(baby);
-            showBanner(`👑 ボスが護衛【${baby.name}】を産み落とした！`, "#f43f5e");
+            showBanner(`👑 BOSS SPAWNED ${baby.name}!`, "#f43f5e");
           }
         }
       }
     }
   });
 
-  // 敵同士の衝突
   for (let i = 0; i < enemies.length; i++) {
     const e1 = enemies[i];
     if (e1.splitCooldown > 0) e1.splitCooldown--;
@@ -1674,7 +2283,7 @@ function updateEnemies() {
           const mx = (e1.x + e2.x) / 2;
           const my = (e1.y + e2.y) / 2;
           spawnParticles(mx, my, '#10b981', 25);
-          showBanner("🟢 ミニセル同士が合体！スプリッターが復活！", "#10b981");
+          showBanner("🟢 MINIS MERGED INTO SPLITTER!", "#10b981");
 
           enemies.splice(j, 1);
           enemies.splice(i, 1);
@@ -1689,7 +2298,7 @@ function updateEnemies() {
         if (e1.type === 'SPLITTER' && e1.splitCooldown === 0 && enemies.length < 7) {
           screenShake = 7;
           spawnParticles(e1.x, e1.y, '#10b981', 22);
-          showBanner("💥 スプリッターが衝突分裂した！", "#10b981");
+          showBanner("💥 SPLITTER DIVIDED!", "#10b981");
           enemies.splice(i, 1);
           const baseSpeed = 1.6 + Math.min(1.2, currentStage * 0.08);
           enemies.push(createEnemyByType('MINI', baseSpeed, { x: e1.x - 7, y: e1.y }, { vx: -e1.vx * 1.2, vy: -e1.vy }));
@@ -1699,7 +2308,7 @@ function updateEnemies() {
         } else if (e2.type === 'SPLITTER' && e2.splitCooldown === 0 && enemies.length < 7) {
           screenShake = 7;
           spawnParticles(e2.x, e2.y, '#10b981', 22);
-          showBanner("💥 スプリッターが衝突分裂した！", "#10b981");
+          showBanner("💥 SPLITTER DIVIDED!", "#10b981");
           enemies.splice(j, 1);
           const baseSpeed = 1.6 + Math.min(1.2, currentStage * 0.08);
           enemies.push(createEnemyByType('MINI', baseSpeed, { x: e2.x - 7, y: e2.y }, { vx: -e2.vx * 1.2, vy: -e2.vy }));
@@ -1727,7 +2336,6 @@ function updateEnemies() {
     }
   }
 
-  // 敵の移動・衝突
   for (let i = enemies.length - 1; i >= 0; i--) {
     const e = enemies[i];
     if (e.vx === 0 && e.vy === 0) continue;
@@ -1783,15 +2391,34 @@ function updateEnemies() {
       }
     } else if (e.type === 'WARPER') {
       e.selfWarpTimer = (e.selfWarpTimer || 240) - 1;
+      if (e.selfWarpTimer > 0 && e.selfWarpTimer <= 45) {
+        if (Math.random() < 0.45) {
+          const ang = Math.random() * Math.PI * 2;
+          const dist = e.r + 10;
+          particles.push({
+            x: e.x + Math.cos(ang) * dist,
+            y: e.y + Math.sin(ang) * dist,
+            vx: -Math.cos(ang) * 0.9,
+            vy: -Math.sin(ang) * 0.9,
+            life: 12,
+            color: '#c084fc',
+            size: 2.2
+          });
+        }
+      }
       if (e.selfWarpTimer <= 0) {
+        spawnParticles(e.x, e.y, '#a855f7', 16);
         const wp = findSafeEnemySpawn(e.r);
         e.x = wp.x; e.y = wp.y;
+        spawnParticles(e.x, e.y, '#38bdf8', 18);
+        sfx.playEnemyWarp();
         e.selfWarpTimer = 240 + Math.floor(Math.random() * 90);
       }
     }
 
-    e.x += e.vx * mudFactor;
-    e.y += e.vy * mudFactor;
+    const totalSpeedFactor = mudFactor * enemySpeedMultiplier;
+    e.x += e.vx * totalSpeedFactor;
+    e.y += e.vy * totalSpeedFactor;
 
     if (e.x - e.r < 0) { e.x = e.r; e.vx = Math.abs(e.vx); }
     if (e.x + e.r >= GW * CELL_SIZE) { e.x = GW * CELL_SIZE - e.r; e.vx = -Math.abs(e.vx); }
@@ -1855,6 +2482,28 @@ function updateEnemies() {
   }
 }
 
+function drawTimerRing(cx, cy, radius, timer, maxTimer, color, lineWidth = 2.2) {
+  if (timer <= 0 || maxTimer <= 0) return;
+  const isWarning = timer <= 90;
+  if (isWarning && Math.floor(Date.now() / 65) % 2 === 0) return;
+
+  const ratio = Math.max(0, Math.min(1, timer / maxTimer));
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.14)';
+  ctx.lineWidth = lineWidth;
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.arc(cx, cy, radius, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * ratio);
+  ctx.strokeStyle = isWarning ? '#ffffff' : color;
+  ctx.lineWidth = lineWidth;
+  ctx.lineCap = 'round';
+  ctx.stroke();
+  ctx.restore();
+}
+
 function draw() {
   ctx.save();
   if (screenShake > 0) {
@@ -1868,7 +2517,6 @@ function draw() {
   ctx.fillStyle = stageTheme.bg;
   ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-  // マップグリッド描画
   for (let y = 0; y < GH; y++) {
     for (let x = 0; x < GW; x++) {
       const c = grid[y * GW + x];
@@ -1896,7 +2544,6 @@ function draw() {
     }
   }
 
-  // ポータル
   const pulse = Math.sin(Date.now() * 0.008) * 2;
   portals.forEach(p => {
     const px = p.gx * CELL_SIZE + CELL_SIZE / 2;
@@ -1916,7 +2563,6 @@ function draw() {
     ctx.restore();
   });
 
-  // アイテム描画（未開拓のオープン領域の上に明瞭に表示）
   items.forEach(it => {
     const ix = it.gx * CELL_SIZE + CELL_SIZE / 2;
     const iy = it.gy * CELL_SIZE + CELL_SIZE / 2;
@@ -1936,7 +2582,6 @@ function draw() {
     ctx.restore();
   });
 
-  // 飛翔中アイテムの描画（パンドラの箱から放出中）
   flyingItems.forEach(fi => {
     ctx.save();
     ctx.translate(fi.x, fi.y);
@@ -1949,7 +2594,6 @@ function draw() {
     ctx.restore();
   });
 
-  // 棘（Thorn/Needle）の描画
   activeThorns.forEach(th => {
     ctx.save();
     ctx.translate(th.x, th.y);
@@ -1973,7 +2617,6 @@ function draw() {
     ctx.restore();
   });
 
-  // 敵描画
   enemies.forEach(e => {
     ctx.save();
     ctx.translate(e.x, e.y);
@@ -1985,12 +2628,6 @@ function draw() {
     ctx.fill();
     ctx.shadowBlur = 0;
 
-    if (e.vx === 0 && e.vy === 0) {
-      ctx.strokeStyle = '#38bdf8';
-      ctx.lineWidth = 2.5;
-      ctx.stroke();
-    }
-
     ctx.fillStyle = '#ffffff';
     ctx.beginPath();
     ctx.arc(-e.r * 0.35, -e.r * 0.15, e.r * 0.28, 0, Math.PI * 2);
@@ -2001,6 +2638,22 @@ function draw() {
     ctx.arc(-e.r * 0.3, -e.r * 0.15, e.r * 0.14, 0, Math.PI * 2);
     ctx.arc(e.r * 0.4, -e.r * 0.15, e.r * 0.14, 0, Math.PI * 2);
     ctx.fill();
+
+    if (e.type === 'WARPER' && e.selfWarpTimer > 0 && e.selfWarpTimer <= 45) {
+      const ratio = e.selfWarpTimer / 45;
+      const flash = Math.floor(Date.now() / 45) % 2 === 0;
+      ctx.strokeStyle = flash ? '#e879f9' : '#38bdf8';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(0, 0, e.r + 2 + ratio * 9, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(0, 0, e.r + 1.5, 0, Math.PI * 2);
+      ctx.stroke();
+    }
 
     if (e.type === 'BOSS') {
       ctx.fillStyle = '#fbbf24';
@@ -2022,9 +2675,15 @@ function draw() {
       }
     }
     ctx.restore();
+
+    if (enemyFreezeTimer > 0) {
+      drawTimerRing(e.x, e.y, e.r + 3.5, enemyFreezeTimer, enemyFreezeMax, '#38bdf8', 2.4);
+    } else if (enemySpeedEffectTimer > 0) {
+      const ringColor = enemySpeedMultiplier < 1.0 ? '#2dd4bf' : '#f97316';
+      drawTimerRing(e.x, e.y, e.r + 3.5, enemySpeedEffectTimer, enemySpeedEffectMax, ringColor, 2.2);
+    }
   });
 
-  // パーティクル
   for (let i = particles.length - 1; i >= 0; i--) {
     const pt = particles[i];
     pt.x += pt.vx;
@@ -2037,14 +2696,25 @@ function draw() {
   }
   ctx.globalAlpha = 1.0;
 
-  // プレイヤー描画
   const px = player.gx * CELL_SIZE;
   const py = player.gy * CELL_SIZE;
+  const pcx = px + CELL_SIZE / 2;
+  const pcy = py + CELL_SIZE / 2;
+
+  if (player.freezeTimer > 0) {
+    drawTimerRing(pcx, pcy, CELL_SIZE * 2.3, player.freezeTimer, player.freezeMax, '#38bdf8', 2.4);
+  }
+  if (player.invincibleTimer > 0) {
+    drawTimerRing(pcx, pcy, CELL_SIZE * 3.1, player.invincibleTimer, player.invincibleMax, '#ec4899', 2.2);
+  }
+  if (player.speedUpTimer > 0) {
+    drawTimerRing(pcx, pcy, CELL_SIZE * 2.1, player.speedUpTimer, player.speedUpMax, '#facc15', 2.0);
+  }
 
   if (isBoosting && !isOverheated) {
     ctx.save();
     ctx.beginPath();
-    ctx.arc(px + CELL_SIZE / 2, py + CELL_SIZE / 2, CELL_SIZE * 1.8, 0, Math.PI * 2);
+    ctx.arc(pcx, pcy, CELL_SIZE * 1.8, 0, Math.PI * 2);
     ctx.fillStyle = 'rgba(56, 189, 248, 0.35)';
     ctx.shadowBlur = 12;
     ctx.shadowColor = '#0284c7';
@@ -2055,7 +2725,7 @@ function draw() {
   if (isOverheated) {
     ctx.save();
     ctx.beginPath();
-    ctx.arc(px + CELL_SIZE / 2, py + CELL_SIZE / 2, CELL_SIZE * 1.5, 0, Math.PI * 2);
+    ctx.arc(pcx, pcy, CELL_SIZE * 1.5, 0, Math.PI * 2);
     ctx.fillStyle = (Math.floor(Date.now() / 90) % 2 === 0) ? 'rgba(239, 68, 68, 0.4)' : 'rgba(249, 115, 22, 0.3)';
     ctx.fill();
     ctx.restore();
@@ -2071,8 +2741,7 @@ function draw() {
   ctx.fillStyle = '#0f172a';
   ctx.fillRect(px + 1, py + 1, 2, 2);
 
-  // タッチガイド
-  if (touchGuide.active && isPlaying) {
+  if (touchGuide.active && isPlaying && player.freezeTimer === 0) {
     ctx.save();
     ctx.beginPath();
     ctx.arc(touchGuide.x, touchGuide.y, 18, 0, Math.PI * 2);
@@ -2109,6 +2778,7 @@ function gameLoop() {
 }
 
 function setDirection(x, y) {
+  if (player.freezeTimer > 0) return;
   if (player.trail.length > 0) {
     if (x === -player.vx && y === 0) return;
     if (y === -player.vy && x === 0) return;
@@ -2117,14 +2787,13 @@ function setDirection(x, y) {
   player.nextVy = y;
 }
 
-// 操作系イベント
 window.addEventListener('keydown', e => {
   if (!isPlaying && (e.code === 'Space' || e.code === 'Enter')) {
     triggerStartGame();
     return;
   }
   if (e.code === 'Space') {
-    if (!isOverheated) isBoosting = true;
+    if (!isOverheated && player.freezeTimer === 0) isBoosting = true;
     e.preventDefault();
     return;
   }
@@ -2167,7 +2836,7 @@ canvas.addEventListener('touchstart', e => {
 
   const now = Date.now();
   if (now - lastTapTime < 280) {
-    if (!isOverheated) isBoosting = !isBoosting;
+    if (!isOverheated && player.freezeTimer === 0) isBoosting = !isBoosting;
   }
   lastTapTime = now;
 }, { passive: false });
@@ -2197,10 +2866,9 @@ canvas.addEventListener('touchend', () => {
   touchGuide.active = false;
 }, { passive: true });
 
-// ブーストボタン（ホールド式）
 const startBoost = (e) => {
   e.preventDefault();
-  if (!isOverheated) isBoosting = true;
+  if (!isOverheated && player.freezeTimer === 0) isBoosting = true;
 };
 const stopBoost = (e) => {
   e.preventDefault();
@@ -2224,8 +2892,8 @@ function triggerStartGame(e) {
   if (isPlaying) return;
   sfx.init();
   overlay.style.display = 'none';
-  initStage(currentStage);
   isPlaying = true;
+  initStage(currentStage, true);
   draw();
 }
 
@@ -2235,7 +2903,7 @@ overlay.addEventListener('click', triggerStartGame);
 startBtn.addEventListener('touchend', triggerStartGame, { passive: false });
 startBtn.addEventListener('click', triggerStartGame);
 
-initStage(1);
+initStage(1, false);
 draw();
 requestAnimationFrame(gameLoop);
 </script>
