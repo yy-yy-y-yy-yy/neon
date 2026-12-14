@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>Qix Infinite 23 - One-Shot Bonus Edition</title>
+<title>Qix Infinite 25 - Labyrinth, TNT & Gadgets</title>
 <style>
   * {
     box-sizing: border-box;
@@ -121,13 +121,14 @@
     display: flex;
     justify-content: space-between;
     align-items: center;
-    padding: 6px 12px;
-    gap: 10px;
+    padding: 6px 10px;
+    gap: 8px;
     flex-shrink: 0;
     z-index: 15;
   }
   .skill-container {
     flex-grow: 1;
+    min-width: 0;
     display: flex;
     flex-direction: column;
     gap: 3px;
@@ -139,6 +140,7 @@
     font-weight: 800;
     color: #94a3b8;
     letter-spacing: 0.4px;
+    white-space: nowrap;
   }
   .skill-bar-bg {
     width: 100%;
@@ -165,20 +167,49 @@
     to { opacity: 1; }
   }
 
+  /* Emergency Kill Switch Button (Appears after 20s stuck outside) */
+  .kill-btn {
+    display: none;
+    flex-shrink: 0;
+    background: linear-gradient(135deg, #be123c, #e11d48);
+    border: 1.5px solid #fda4af;
+    color: #fff;
+    padding: 8px 11px;
+    border-radius: 18px;
+    font-size: 11.5px;
+    font-weight: 900;
+    cursor: pointer;
+    box-shadow: 0 0 14px rgba(225, 29, 72, 0.75);
+    align-items: center;
+    gap: 4px;
+    animation: pulseKill 0.8s infinite alternate;
+    transition: transform 0.06s;
+  }
+  .kill-btn.visible {
+    display: flex;
+  }
+  .kill-btn:active {
+    transform: scale(0.92);
+  }
+  @keyframes pulseKill {
+    from { box-shadow: 0 0 8px rgba(225, 29, 72, 0.5); }
+    to { box-shadow: 0 0 18px rgba(251, 113, 133, 0.95); }
+  }
+
   .boost-btn {
     flex-shrink: 0;
     background: linear-gradient(135deg, #0284c7, #2563eb);
     border: 1px solid rgba(255,255,255,0.4);
     color: #fff;
-    padding: 8px 18px;
+    padding: 8px 15px;
     border-radius: 20px;
-    font-size: 13px;
+    font-size: 12.5px;
     font-weight: 900;
     cursor: pointer;
     box-shadow: 0 4px 14px rgba(37, 99, 235, 0.45);
     display: flex;
     align-items: center;
-    gap: 6px;
+    gap: 5px;
     transition: transform 0.08s, filter 0.2s;
   }
   .boost-btn.active {
@@ -298,7 +329,7 @@
   .feature-badges {
     display: flex;
     flex-wrap: wrap;
-    gap: 6px;
+    gap: 5px;
     justify-content: center;
     margin-bottom: 16px;
   }
@@ -310,6 +341,11 @@
     padding: 3px 8px;
     border-radius: 10px;
     font-weight: 700;
+  }
+  .badge.highlight {
+    border-color: #f59e0b;
+    color: #fde047;
+    background: rgba(120, 53, 15, 0.4);
   }
   .btn {
     background: linear-gradient(135deg, #0284c7, #2563eb);
@@ -364,16 +400,17 @@
     <canvas id="gameCanvas" width="270" height="585"></canvas>
 
     <div id="overlay">
-      <h2 id="ov-title">QIX INFINITE 23</h2>
-      <p id="ov-desc">Swipe to claim territory!
-Reach Goal % or Wipe Out all foes to clear.
-Every 5th stage is a 1-Shot Bonus Challenge (No life loss)!</p>
+      <h2 id="ov-title">QIX INFINITE 25</h2>
+      <p id="ov-desc">Quarter Hundred Edition!
+Detonate TNT Rocks in labyrinth arenas, slide on zero-heat Ice Floors, and use Magnet & Decoy gadgets!</p>
       <div id="clear-stats-box" class="clear-stats-box"></div>
       <div id="feature-badges" class="feature-badges">
-        <span class="badge">🎯 1-Shot Bonus Challenge</span>
-        <span class="badge">🛡 Carry-Over Stage Buffs</span>
-        <span class="badge">🎵 Dynamic Chiptune BGM</span>
-        <span class="badge">🎲 10 Pandora Effects</span>
+        <span class="badge highlight">🧨 Exploding TNT Rocks</span>
+        <span class="badge highlight">🧊 Zero-Heat Ice Floors</span>
+        <span class="badge highlight">🏛 Labyrinth Arenas</span>
+        <span class="badge highlight">🧲 Magnet & 👻 Decoy</span>
+        <span class="badge">🎯 1-Shot Target Hunt</span>
+        <span class="badge">💀 4-Tap Kill Switch</span>
       </div>
       <button type="button" class="btn" id="start-btn">START GAME</button>
       <div class="tap-hint">Tap to start (PC: Arrows/WASD + Space)</div>
@@ -392,6 +429,7 @@ Every 5th stage is a 1-Shot Bonus Challenge (No life loss)!</p>
       <div id="skill-bar-fill" class="skill-bar-fill"></div>
     </div>
   </div>
+  <button type="button" id="kill-btn" class="kill-btn" title="Tap 4 times to self-destruct if trapped">💀 KILL 0/4</button>
   <button type="button" id="boost-btn" class="boost-btn">⚡ BOOST</button>
 </div>
 
@@ -535,7 +573,20 @@ class SoundSystem {
     [330, 293.66, 261.63].forEach((f, i) => setTimeout(() => this.playTone(f, 'triangle', 0.16, 0.07), i * 110));
   }
 
+  playKillSwitchTap(step) {
+    const baseFreq = 420 + step * 140;
+    this.playTone(baseFreq, 'square', 0.07, 0.08);
+  }
+
+  playTntBlast() {
+    [140, 110, 85, 65].forEach((f, i) => setTimeout(() => {
+      this.playTone(f, 'sawtooth', 0.18, 0.12);
+      this.playTone(f * 1.5, 'square', 0.12, 0.07);
+    }, i * 35));
+  }
+
   playLine() { this.playTone(560, 'square', 0.02, 0.012); }
+  playIceSlide() { this.playTone(980, 'sine', 0.025, 0.014); }
   playWarp() {
     [350, 700, 1050].forEach((f, i) => setTimeout(() => this.playTone(f, 'sine', 0.08, 0.05), i * 25));
   }
@@ -620,12 +671,14 @@ const CLAIMED = 1;
 const TRAIL = 2;
 const ROCK = 3;
 const MUD = 4;
+const TNT_ROCK = 5; // Explodes when enclosed, claiming surrounding radius & blasting foes
+const ICE = 6;      // Zero-heat ultra-fast slide floor
 
 let grid = new Uint8Array(GW * GH);
 let currentStage = 1;
 let isBonusStage = false;
 let bonusInitialAreaPercent = 0;
-let bonusPerfectPercent = 70;
+let bonusPerfectPercent = 65;
 let lives = 3;
 let isPlaying = false;
 let currentAreaPercent = 0;
@@ -641,6 +694,13 @@ let nextStageCarryOver = {
 };
 
 let spawnPoint = { x: 2, y: 2 };
+
+// Emergency Kill Switch State (appears after 20s outside claimed territory)
+let outsideTrailFrames = 0;
+const KILL_SWITCH_APPEAR_FRAMES = 1200; // 20 seconds @ 60fps
+const KILL_SWITCH_REQUIRED_CLICKS = 4;
+let killSwitchClicks = 0;
+let killSwitchUnlockedNoticeShown = false;
 
 // Player State
 let player = {
@@ -658,8 +718,13 @@ let player = {
   invincibleMax: 300,
   freezeTimer: 0,
   freezeMax: 90,
+  magnetTimer: 0,
+  magnetMax: 480,
   warpCooldown: 0
 };
+
+// Active Decoy (lures Hunter & Rimmer enemies)
+let activeDecoy = null; // { x, y, life, maxLife }
 
 // Overheat Boost System
 let isBoosting = false;
@@ -703,6 +768,7 @@ const ovDesc = document.getElementById('ov-desc');
 const clearStatsBox = document.getElementById('clear-stats-box');
 const featureBadges = document.getElementById('feature-badges');
 const startBtn = document.getElementById('start-btn');
+const killBtn = document.getElementById('kill-btn');
 const boostBtn = document.getElementById('boost-btn');
 const areaLabel = document.getElementById('area-label');
 const areaDisp = document.getElementById('area-disp');
@@ -738,6 +804,41 @@ function showBanner(text, color="#facc15") {
   }, 2300);
 }
 
+function resetKillSwitch() {
+  outsideTrailFrames = 0;
+  killSwitchClicks = 0;
+  killSwitchUnlockedNoticeShown = false;
+  killBtn.classList.remove('visible');
+  killBtn.textContent = `💀 KILL 0/${KILL_SWITCH_REQUIRED_CLICKS}`;
+}
+
+function triggerKillSwitchClick(e) {
+  if (e) {
+    e.preventDefault();
+    e.stopPropagation();
+  }
+  if (!isPlaying || outsideTrailFrames < KILL_SWITCH_APPEAR_FRAMES) return;
+
+  sfx.init();
+  killSwitchClicks++;
+  sfx.playKillSwitchTap(killSwitchClicks);
+  killBtn.textContent = `💀 KILL ${killSwitchClicks}/${KILL_SWITCH_REQUIRED_CLICKS}`;
+
+  if (killSwitchClicks >= KILL_SWITCH_REQUIRED_CLICKS) {
+    resetKillSwitch();
+    if (isBonusStage) {
+      resolveBonusChallenge(true, "Emergency Abort!");
+    } else {
+      showBanner("💀 EMERGENCY SELF-DESTRUCT!", "#f43f5e");
+      player.invincibleTimer = 0;
+      handleDeath();
+    }
+  }
+}
+
+killBtn.addEventListener('click', triggerKillSwitchClick);
+killBtn.addEventListener('touchend', triggerKillSwitchClick, { passive: false });
+
 function spawnParticles(px, py, color, count=18) {
   for (let i = 0; i < count; i++) {
     const angle = Math.random() * Math.PI * 2;
@@ -769,10 +870,14 @@ function generateDynamicTheme(bonus = false) {
   };
 }
 
-function placeRockCluster(cx, cy, r) {
+function isRockCell(c) {
+  return c === ROCK || c === TNT_ROCK;
+}
+
+function placeRockCluster(cx, cy, r, type = ROCK) {
   for (let y = cy - r - 1; y <= cy + r + 1; y++) {
     for (let x = cx - r - 1; x <= cx + r + 1; x++) {
-      if (Math.hypot(x - cx, y - cy) <= r + (Math.random() * 0.6 - 0.3)) {
+      if (Math.hypot(x - cx, y - cy) <= r + (Math.random() * 0.5 - 0.25)) {
         if (x >= 4 && x < GW - 4 && y >= 4 && y < GH - 4) {
           let nearClaimed = false;
           for (let dy = -3; dy <= 3; dy++) {
@@ -785,7 +890,7 @@ function placeRockCluster(cx, cy, r) {
             if (nearClaimed) break;
           }
           if (!nearClaimed && grid[y * GW + x] === EMPTY) {
-            grid[y * GW + x] = ROCK;
+            grid[y * GW + x] = type;
           }
         }
       }
@@ -793,21 +898,21 @@ function placeRockCluster(cx, cy, r) {
   }
 }
 
-function placeMudZone(cx, cy, rx, ry) {
+function placeSpecialZone(cx, cy, rx, ry, zoneType) {
   for (let y = cy - ry; y <= cy + ry; y++) {
     for (let x = cx - rx; x <= cx + rx; x++) {
       if (x >= 3 && x < GW - 3 && y >= 3 && y < GH - 3) {
         const dx = (x - cx) / rx;
         const dy = (y - cy) / ry;
         if (dx*dx + dy*dy <= 1 && grid[y * GW + x] === EMPTY) {
-          grid[y * GW + x] = MUD;
+          grid[y * GW + x] = zoneType;
         }
       }
     }
   }
 }
 
-// Bonus Stage Terrain: Border + Center Island + Strategic Rock Clusters
+// Bonus Stage Terrain: Easy-to-navigate arena with a center starting island & minimal obstacles
 function generateBonusTerrain() {
   for (let x = 0; x < GW; x++) {
     for (let y = 0; y < GH; y++) {
@@ -826,21 +931,21 @@ function generateBonusTerrain() {
     }
   }
 
-  // Place 3 rock clusters so player must plan a smart 1-shot route
-  placeRockCluster(14, 30, 3);
-  placeRockCluster(GW - 15, 58, 3);
-  placeRockCluster(16, GH - 32, 3);
+  // Place TNT Rocks & Ice Lanes in Bonus Stage for dramatic 1-shot captures!
+  placeRockCluster(13, 28, 2, TNT_ROCK);
+  placeRockCluster(GW - 14, GH - 29, 2, TNT_ROCK);
+  placeSpecialZone(cx, 24, 9, 4, ICE);
+  placeSpecialZone(cx, GH - 25, 9, 4, ICE);
 
-  portals = [];
-  if (Math.random() < 0.75) {
-    portals.push({ gx: 10, gy: 18, color: '#06b6d4' });
-    portals.push({ gx: GW - 11, gy: GH - 19, color: '#f97316' });
-  }
+  portals = [
+    { gx: 10, gy: GH - 18, color: '#06b6d4' },
+    { gx: GW - 11, gy: 18, color: '#f97316' }
+  ];
   return { x: cx, y: cy };
 }
 
 function generateRandomTerrain(stg) {
-  const mode = Math.floor(Math.random() * 6);
+  const mode = Math.floor(Math.random() * 8);
   let pSpawn = { x: 2, y: 2 };
 
   const setBorder = (thickness = 2) => {
@@ -854,6 +959,7 @@ function generateRandomTerrain(stg) {
   };
 
   if (mode === 0) {
+    // Classic alternating horizontal piers
     setBorder(2);
     const pillars = 2 + Math.floor(Math.random() * 3);
     for (let i = 0; i < pillars; i++) {
@@ -867,6 +973,7 @@ function generateRandomTerrain(stg) {
     }
     pSpawn = { x: 2, y: 2 };
   } else if (mode === 1) {
+    // Top & Bottom Fortresses
     setBorder(2);
     for (let x = 0; x < GW; x++) {
       for (let y = 0; y < GH; y++) {
@@ -875,6 +982,7 @@ function generateRandomTerrain(stg) {
     }
     pSpawn = { x: Math.floor(GW / 2), y: 11 };
   } else if (mode === 2) {
+    // Central Citadel
     setBorder(1);
     const cx = Math.floor(GW / 2), cy = Math.floor(GH / 2);
     for (let y = 0; y < GH; y++) {
@@ -884,6 +992,7 @@ function generateRandomTerrain(stg) {
     }
     pSpawn = { x: cx, y: cy };
   } else if (mode === 3) {
+    // Cross Highway
     setBorder(1);
     const cx = Math.floor(GW / 2), cy = Math.floor(GH / 2);
     for (let y = 0; y < GH; y++) {
@@ -893,6 +1002,7 @@ function generateRandomTerrain(stg) {
     }
     pSpawn = { x: cx, y: cy };
   } else if (mode === 4) {
+    // Archipelago Islands
     setBorder(2);
     const islandCount = 3;
     for (let i = 0; i < islandCount; i++) {
@@ -906,7 +1016,8 @@ function generateRandomTerrain(stg) {
       }
       if (i === 0) pSpawn = { x: ix, y: iy };
     }
-  } else {
+  } else if (mode === 5) {
+    // Hourglass Twin Bays
     setBorder(2);
     const cy = Math.floor(GH / 2);
     for (let y = cy - 18; y <= cy + 18; y++) {
@@ -917,22 +1028,71 @@ function generateRandomTerrain(stg) {
       }
     }
     pSpawn = { x: 2, y: cy };
+  } else if (mode === 6) {
+    // Grid Labyrinth (Maze blocks with TNT cores)
+    setBorder(2);
+    const cols = [15, 27, 39];
+    const rows = [24, 46, 68, 90];
+    rows.forEach((ry, rIdx) => {
+      cols.forEach((cx, cIdx) => {
+        const isTnt = ((rIdx + cIdx) % 2 === 0);
+        placeRockCluster(cx, ry, 2, isTnt ? TNT_ROCK : ROCK);
+      });
+    });
+    const iceX = Math.random() < 0.5 ? 21 : 33;
+    placeSpecialZone(iceX, Math.floor(GH / 2), 2, 36, ICE);
+    pSpawn = { x: 2, y: 2 };
+  } else {
+    // Corridor Chambers (Baffle maze walls + TNT junctions)
+    setBorder(2);
+    const wallYs = [26, 48, 70, 92];
+    wallYs.forEach((wy, idx) => {
+      const fromLeft = (idx % 2 === 0);
+      const wallLen = 28;
+      for (let i = 0; i < wallLen; i++) {
+        const gx = fromLeft ? (6 + i) : (GW - 7 - i);
+        grid[wy * GW + gx] = ROCK;
+        grid[(wy + 1) * GW + gx] = ROCK;
+      }
+      const tipX = fromLeft ? (6 + wallLen + 2) : (GW - 7 - wallLen - 2);
+      placeRockCluster(tipX, wy, 2, TNT_ROCK);
+    });
+    pSpawn = { x: 2, y: 2 };
   }
 
-  const mudCount = Math.random() < 0.7 ? 1 : 2;
+  // Mud Zones
+  const mudCount = Math.random() < 0.65 ? 1 : 2;
   for (let i = 0; i < mudCount; i++) {
     const mx = 10 + Math.floor(Math.random() * (GW - 20));
     const my = 18 + Math.floor(Math.random() * (GH - 36));
-    placeMudZone(mx, my, 5 + Math.floor(Math.random() * 4), 7 + Math.floor(Math.random() * 5));
+    placeSpecialZone(mx, my, 5 + Math.floor(Math.random() * 3), 6 + Math.floor(Math.random() * 4), MUD);
   }
 
-  const rockCount = 2 + Math.floor(Math.random() * 3);
-  for (let i = 0; i < rockCount; i++) {
-    const rx = 8 + Math.floor(Math.random() * (GW - 16));
-    const ry = 14 + Math.floor(Math.random() * (GH - 28));
-    placeRockCluster(rx, ry, 2 + Math.floor(Math.random() * 3));
+  // Ice Slip Zones (Zero-heat boost lanes)
+  const iceCount = (mode === 6) ? 1 : (1 + Math.floor(Math.random() * 2));
+  for (let i = 0; i < iceCount; i++) {
+    const ix = 10 + Math.floor(Math.random() * (GW - 20));
+    const iy = 18 + Math.floor(Math.random() * (GH - 36));
+    placeSpecialZone(ix, iy, 5 + Math.floor(Math.random() * 4), 5 + Math.floor(Math.random() * 5), ICE);
   }
 
+  // Additional Standard & TNT Rocks (for non-maze modes)
+  if (mode < 6) {
+    const rockCount = 2 + Math.floor(Math.random() * 2);
+    for (let i = 0; i < rockCount; i++) {
+      const rx = 8 + Math.floor(Math.random() * (GW - 16));
+      const ry = 14 + Math.floor(Math.random() * (GH - 28));
+      placeRockCluster(rx, ry, 2 + Math.floor(Math.random() * 2), ROCK);
+    }
+    const tntCount = 1 + Math.floor(Math.random() * 2);
+    for (let i = 0; i < tntCount; i++) {
+      const tx = 10 + Math.floor(Math.random() * (GW - 20));
+      const ty = 16 + Math.floor(Math.random() * (GH - 32));
+      placeRockCluster(tx, ty, 2, TNT_ROCK);
+    }
+  }
+
+  // Portals
   portals = [];
   if (Math.random() < 0.65) {
     const findPortalSpot = (minY, maxY) => {
@@ -970,7 +1130,7 @@ function findSafeEnemySpawn(radius) {
         const cy = egy + dy;
         if (cx >= 0 && cx < GW && cy >= 0 && cy < GH) {
           const cell = grid[cy * GW + cx];
-          if (cell === CLAIMED || cell === ROCK) {
+          if (cell === CLAIMED || isRockCell(cell)) {
             const cellCenterX = cx * CELL_SIZE + CELL_SIZE / 2;
             const cellCenterY = cy * CELL_SIZE + CELL_SIZE / 2;
             if (Math.hypot(rx - cellCenterX, ry - cellCenterY) < radius + CELL_SIZE * 2) {
@@ -1010,7 +1170,16 @@ function createEnemyByType(type, baseSpeed, customPos=null, customVel=null) {
     splitCooldown: 0
   };
 
-  if (type === 'SNAKE') {
+  if (type === 'GOLD_TARGET') {
+    return {
+      ...baseEnemy,
+      vx: vx * 0.72,
+      vy: vy * 0.72,
+      r: 10.5,
+      color: '#facc15',
+      name: 'GOLDEN CORE'
+    };
+  } else if (type === 'SNAKE') {
     return { ...baseEnemy, vx: vx * 0.9, vy: vy * 0.8, color: '#fb923c', name: 'SNAKE', waveTimer: Math.random() * 10 };
   } else if (type === 'HUNTER') {
     return { ...baseEnemy, vx: vx * 0.75, vy: vy * 0.75, r: 8, color: '#e11d48', name: 'HUNTER' };
@@ -1048,7 +1217,9 @@ const allItemDefs = [
   { type: 'SHIELD', icon: '🛡', name: 'SHIELD' },
   { type: 'CUTTER', icon: '✂', name: 'LASER' },
   { type: 'THORN', icon: '📌', name: 'NEEDLE' },
-  { type: 'PANDORA', icon: '🎁', name: 'PANDORA' }
+  { type: 'PANDORA', icon: '🎁', name: 'PANDORA' },
+  { type: 'MAGNET', icon: '🧲', name: 'MAGNET' },
+  { type: 'DECOY', icon: '👻', name: 'DECOY' }
 ];
 
 function getAllValidEmptyCells(excludeItems = true) {
@@ -1062,7 +1233,7 @@ function getAllValidEmptyCells(excludeItems = true) {
   for (let y = 3; y < GH - 3; y++) {
     for (let x = 3; x < GW - 3; x++) {
       const idx = y * GW + x;
-      if (grid[idx] === EMPTY) {
+      if (grid[idx] === EMPTY || grid[idx] === ICE) {
         if (!occupied.has(`${x},${y}`)) {
           candidates.push({ gx: x, gy: y });
         }
@@ -1122,7 +1293,7 @@ function computeCurrentAreaPercent() {
   let claimedCount = 0;
   let totalStageCells = 0;
   for (let i = 0; i < GW * GH; i++) {
-    if (grid[i] !== ROCK) {
+    if (!isRockCell(grid[i])) {
       totalStageCells++;
       if (grid[i] === CLAIMED) claimedCount++;
     }
@@ -1137,10 +1308,14 @@ function initStage(stg, playAudio = false) {
   pendingItemsToSpawn = [];
   particles = [];
   activeThorns = [];
+  activeDecoy = null;
+  resetKillSwitch();
+
   player.speedDelay = player.baseDelay;
   player.speedUpTimer = 0;
   player.invincibleTimer = 0;
   player.freezeTimer = 0;
+  player.magnetTimer = 0;
   player.warpCooldown = 0;
 
   isBoosting = false;
@@ -1153,9 +1328,8 @@ function initStage(stg, playAudio = false) {
   isBonusStage = (stg % 5 === 0);
 
   if (isBonusStage) {
-    // One-Shot Bonus Stage: Goal = +45% net capture in 1 shot, Perfect = +65% net capture
-    stageTargetPercent = 50;
-    bonusPerfectPercent = 70;
+    stageTargetPercent = 40;
+    bonusPerfectPercent = 65;
     targetDisp.textContent = `${stageTargetPercent}%`;
     stageTheme = generateDynamicTheme(true);
     const pSpawn = generateBonusTerrain();
@@ -1166,21 +1340,18 @@ function initStage(stg, playAudio = false) {
 
     bonusInitialAreaPercent = computeCurrentAreaPercent();
 
-    // Include 2 active foes in Bonus Stage (No life penalty if hit!)
     enemies = [];
-    const bonusSpeed = 1.65 + Math.min(0.8, stg * 0.05);
-    enemies.push(createEnemyByType('FAST', bonusSpeed));
-    enemies.push(createEnemyByType('SNAKE', bonusSpeed));
+    const bonusSpeed = 1.45 + Math.min(0.45, stg * 0.03);
+    enemies.push(createEnemyByType('GOLD_TARGET', bonusSpeed));
     initialEnemyCount = enemies.length;
 
-    // Spawn 5 tactical items (no HEART so life doesn't over-heal)
-    const bonusItemPool = ['SHIELD', 'SPEED_UP', 'FREEZE', 'PANDORA'];
-    for (let i = 0; i < 5; i++) {
-      const pick = bonusItemPool[Math.floor(Math.random() * bonusItemPool.length)];
+    const bonusItemPool = ['SHIELD', 'SPEED_UP', 'FREEZE', 'CUTTER', 'MAGNET'];
+    for (let i = 0; i < 6; i++) {
+      const pick = bonusItemPool[i % bonusItemPool.length];
       spawnRandomItem(null, pick);
     }
 
-    showBanner("🎯 1-SHOT BONUS! CAPTURE 50%+ IN 1 TRY!", "#facc15");
+    showBanner("🎯 1-SHOT HUNT: TRAP GOLDEN CORE OR 40%+!", "#facc15");
 
     if (playAudio) {
       sfx.playBonusStart();
@@ -1197,7 +1368,6 @@ function initStage(stg, playAudio = false) {
     spawnPoint.x = pSpawn.x;
     spawnPoint.y = pSpawn.y;
 
-    // Apply carry-over rewards from previous Bonus Stage if earned!
     let carryMsgParts = [];
     if (nextStageCarryOver.shieldFrames > 0) {
       player.invincibleTimer = nextStageCarryOver.shieldFrames;
@@ -1266,7 +1436,7 @@ function updateStats() {
     stageLabel.style.color = '#facc15';
     stageDisp.textContent = `🎁 ${currentStage}`;
     stageDisp.style.color = '#facc15';
-    areaLabel.innerHTML = `1-SHOT (GOAL <span id="target-disp">${stageTargetPercent}%</span>)`;
+    areaLabel.innerHTML = `HUNT (${stageTargetPercent}% / CORE)`;
   } else {
     topHeader.classList.remove('bonus-mode');
     stageLabel.textContent = 'STAGE';
@@ -1277,7 +1447,7 @@ function updateStats() {
   }
 
   lifeDisp.textContent = '❤'.repeat(Math.max(0, lives));
-  enemyDisp.textContent = `👾×${enemies.length}`;
+  enemyDisp.textContent = isBonusStage ? `👑×${enemies.length}` : `👾×${enemies.length}`;
 
   // Heat Meter UI
   const pct = Math.floor(heatMeter);
@@ -1293,8 +1463,14 @@ function updateStats() {
     boostBtn.classList.remove('active');
   } else {
     skillBarFill.classList.remove('overheated');
-    boostStatusTitle.textContent = "⚡ ENGINE HEAT";
-    boostStatusTitle.style.color = "#94a3b8";
+    const onIce = (grid[player.gy * GW + player.gx] === ICE);
+    if (onIce) {
+      boostStatusTitle.textContent = "🧊 ICE SLIDE (0 HEAT)";
+      boostStatusTitle.style.color = "#38bdf8";
+    } else {
+      boostStatusTitle.textContent = "⚡ ENGINE HEAT";
+      boostStatusTitle.style.color = "#94a3b8";
+    }
 
     if (isBoosting) {
       burstStatusText.textContent = `BOOST ${pct}%`;
@@ -1409,7 +1585,8 @@ function fillEnclosedArea() {
       const ny = qy + dirs[i][1];
       if (nx >= 0 && nx < GW && ny >= 0 && ny < GH) {
         const nIdx = ny * GW + nx;
-        if ((grid[nIdx] === EMPTY || grid[nIdx] === MUD) && visited[nIdx] === 0) {
+        const cell = grid[nIdx];
+        if ((cell === EMPTY || cell === MUD || cell === ICE) && visited[nIdx] === 0) {
           visited[nIdx] = 1;
           queue.push(nx, ny);
         }
@@ -1420,24 +1597,29 @@ function fillEnclosedArea() {
   for (let y = 0; y < GH; y++) {
     for (let x = 0; x < GW; x++) {
       const idx = y * GW + x;
-      if ((grid[idx] === EMPTY || grid[idx] === MUD) && visited[idx] === 0) {
+      const cell = grid[idx];
+      if ((cell === EMPTY || cell === MUD || cell === ICE) && visited[idx] === 0) {
         grid[idx] = CLAIMED;
       }
     }
   }
 
+  // Check enclosed ROCK and TNT_ROCK clusters
   let rocksCleared = false;
+  const tntCenters = [];
+
   for (let y = 0; y < GH; y++) {
     for (let x = 0; x < GW; x++) {
       const idx = y * GW + x;
-      if (grid[idx] === ROCK) {
+      const cell = grid[idx];
+      if (isRockCell(cell)) {
         let hasOpenNeighbor = false;
         for (let dy = -1; dy <= 1; dy++) {
           for (let dx = -1; dx <= 1; dx++) {
             const nx = x + dx, ny = y + dy;
             if (nx >= 0 && nx < GW && ny >= 0 && ny < GH) {
-              const cell = grid[ny * GW + nx];
-              if (cell === EMPTY || cell === MUD) {
+              const nCell = grid[ny * GW + nx];
+              if (nCell === EMPTY || nCell === MUD || nCell === ICE) {
                 hasOpenNeighbor = true;
                 break;
               }
@@ -1446,17 +1628,42 @@ function fillEnclosedArea() {
           if (hasOpenNeighbor) break;
         }
         if (!hasOpenNeighbor) {
+          if (cell === TNT_ROCK) {
+            tntCenters.push({ gx: x, gy: y });
+          }
           grid[idx] = CLAIMED;
           rocksCleared = true;
-          if (Math.random() < 0.3) spawnParticles(x * CELL_SIZE, y * CELL_SIZE, '#94a3b8', 4);
+          if (Math.random() < 0.3) spawnParticles(x * CELL_SIZE, y * CELL_SIZE, cell === TNT_ROCK ? '#f97316' : '#94a3b8', 5);
         }
       }
     }
   }
-  if (rocksCleared) {
+
+  // Trigger TNT Rock Blast! Claims a generous radius around each enclosed TNT block & blasts enemies
+  if (tntCenters.length > 0) {
+    sfx.playTntBlast();
+    screenShake = 12;
+    const blastR = 8;
+    tntCenters.forEach(tc => {
+      spawnParticles(tc.gx * CELL_SIZE, tc.gy * CELL_SIZE, '#ef4444', 18);
+      for (let dy = -blastR; dy <= blastR; dy++) {
+        for (let dx = -blastR; dx <= blastR; dx++) {
+          if (Math.hypot(dx, dy) <= blastR) {
+            const nx = tc.gx + dx, ny = tc.gy + dy;
+            if (nx >= 1 && nx < GW - 1 && ny >= 1 && ny < GH - 1) {
+              grid[ny * GW + nx] = CLAIMED;
+            }
+          }
+        }
+      }
+    });
+    showBanner("🧨 TNT ROCK DETONATED! MASSIVE BLAST!", "#f97316");
+  } else if (rocksCleared) {
     screenShake = 5;
     showBanner("🪨 ROCKS CRUSHED!", "#38bdf8");
   }
+
+  sfx.playCut();
 
   const finalEnemies = [];
   survivingEnemies.forEach(e => {
@@ -1503,17 +1710,17 @@ function fillEnclosedArea() {
   }
 
   player.trail = [];
-  sfx.playCut();
+  resetKillSwitch();
   updateStats();
 
-  // If Bonus Stage: 1-Shot Challenge ends immediately on first capture!
+  // If Bonus Stage: 1-Shot Target Hunt ends immediately on first capture!
   if (isBonusStage) {
     resolveBonusChallenge(false);
     return;
   }
 
   const gainedPercent = currentAreaPercent - prevPercent;
-  if (gainedPercent >= 8) {
+  if (gainedPercent >= 8 && tntCenters.length === 0) {
     heatMeter = Math.max(0, heatMeter - 45);
     if (isOverheated && heatMeter === 0) {
       isOverheated = false;
@@ -1527,20 +1734,22 @@ function fillEnclosedArea() {
   }
 }
 
-// Resolve 1-Shot Bonus Stage (Either by completing 1 capture OR failing/getting hit)
+// Resolve 1-Shot Target Hunt Bonus Stage
 function resolveBonusChallenge(failedByHazard = false, failReason = "") {
   if (!isPlaying) return;
   isPlaying = false;
   touchGuide.active = false;
   isBoosting = false;
+  resetKillSwitch();
   sfx.stopBgm();
 
   const clearedStage = currentStage;
   currentStage++;
 
   const captured = failedByHazard ? 0 : currentAreaPercent;
-  const isPerfect = !failedByHazard && (captured >= bonusPerfectPercent);
-  const isGoalMet = !failedByHazard && (captured >= stageTargetPercent);
+  const trappedCore = !failedByHazard && (enemies.length === 0);
+  const isPerfect = !failedByHazard && (captured >= bonusPerfectPercent || (trappedCore && captured >= 45));
+  const isGoalMet = !failedByHazard && (captured >= stageTargetPercent || trappedCore);
 
   let titleText = "";
   let reasonSummary = "";
@@ -1550,13 +1759,13 @@ function resolveBonusChallenge(failedByHazard = false, failReason = "") {
   if (isPerfect) {
     sfx.playClear();
     lives = Math.min(5, lives + 1);
-    nextStageCarryOver.shieldFrames = 480; // 8.0s Shield in next stage
-    nextStageCarryOver.turboFrames = 480;  // 8.0s Turbo in next stage
+    nextStageCarryOver.shieldFrames = 480;
+    nextStageCarryOver.turboFrames = 480;
     updateStats();
 
     titleText = `👑 BONUS ${clearedStage} PERFECT!`;
-    reasonSummary = "Incredible 1-Shot Capture!";
-    resultBadge = `<span class="clear-tag tag-bonus">PERFECT 70%+</span>`;
+    reasonSummary = trappedCore ? "Golden Core Captured + Massive Territory!" : "Incredible 65%+ 1-Shot Capture!";
+    resultBadge = `<span class="clear-tag tag-bonus">PERFECT</span>`;
     rewardText = `❤ +1 LIFE & 8s SHIELD+TURBO`;
   } else if (isGoalMet) {
     sfx.playClear();
@@ -1564,15 +1773,15 @@ function resolveBonusChallenge(failedByHazard = false, failReason = "") {
     updateStats();
 
     titleText = `🎁 BONUS ${clearedStage} SUCCESS!`;
-    reasonSummary = "1-Shot Goal Achieved!";
-    resultBadge = `<span class="clear-tag tag-success">GOAL MET</span>`;
+    reasonSummary = trappedCore ? "Golden Core Captured in 1 Shot!" : "40%+ Territory Goal Achieved!";
+    resultBadge = `<span class="clear-tag tag-success">SUCCESS</span>`;
     rewardText = `❤ +1 EXTRA LIFE`;
   } else {
     sfx.playBonusMiss();
     titleText = `💨 BONUS ${clearedStage} MISSED`;
     reasonSummary = failedByHazard
       ? `${failReason} (No Life Lost!)`
-      : `Captured ${captured}% — Needed ${stageTargetPercent}% (No Life Lost!)`;
+      : `Captured ${captured}% — Need ${stageTargetPercent}% or Trap Core (No Life Lost!)`;
     resultBadge = `<span class="clear-tag tag-info">NO PENALTY</span>`;
     rewardText = `NONE`;
   }
@@ -1582,8 +1791,8 @@ function resolveBonusChallenge(failedByHazard = false, failReason = "") {
 
   clearStatsBox.innerHTML = `
     <div class="clear-stat-row">
-      <span class="clear-stat-label">🎯 1-SHOT AREA</span>
-      <span class="clear-stat-val">${captured}% <small style="color:#64748b;">/ ${stageTargetPercent}% (70% MAX)</small>${resultBadge}</span>
+      <span class="clear-stat-label">🎯 1-SHOT RESULT</span>
+      <span class="clear-stat-val">${captured}% / ${trappedCore ? 'CORE SLAIN' : 'CORE ESCAPED'}${resultBadge}</span>
     </div>
     <div class="clear-stat-row">
       <span class="clear-stat-label">🏆 REWARD</span>
@@ -1602,21 +1811,21 @@ function executeLaserCut(gx, gy, forceDiagonal = null) {
   if (isDiagonal) {
     for (let d = -Math.max(GW, GH); d <= Math.max(GW, GH); d++) {
       const x1 = gx + d, y1 = gy + d;
-      if (x1 >= 1 && x1 < GW - 1 && y1 >= 1 && y1 < GH - 1 && grid[y1 * GW + x1] !== ROCK) {
+      if (x1 >= 1 && x1 < GW - 1 && y1 >= 1 && y1 < GH - 1 && !isRockCell(grid[y1 * GW + x1])) {
         grid[y1 * GW + x1] = CLAIMED;
       }
       const x2 = gx + d, y2 = gy - d;
-      if (x2 >= 1 && x2 < GW - 1 && y2 >= 1 && y2 < GH - 1 && grid[y2 * GW + x2] !== ROCK) {
+      if (x2 >= 1 && x2 < GW - 1 && y2 >= 1 && y2 < GH - 1 && !isRockCell(grid[y2 * GW + x2])) {
         grid[y2 * GW + x2] = CLAIMED;
       }
     }
     showBanner("⚔ X-LASER SLASH!", "#22c55e");
   } else {
     for (let x = 1; x < GW - 1; x++) {
-      if (grid[gy * GW + x] !== ROCK) grid[gy * GW + x] = CLAIMED;
+      if (!isRockCell(grid[gy * GW + x])) grid[gy * GW + x] = CLAIMED;
     }
     for (let y = 1; y < GH - 1; y++) {
-      if (grid[y * GW + gx] !== ROCK) grid[y * GW + gx] = CLAIMED;
+      if (!isRockCell(grid[y * GW + gx])) grid[y * GW + gx] = CLAIMED;
     }
     showBanner("✂ CROSS LASER CUT!", "#22c55e");
   }
@@ -1638,7 +1847,7 @@ function triggerPandoraChaos(it) {
       for (let dx = -blastRadius; dx <= blastRadius; dx++) {
         if (Math.hypot(dx, dy) <= blastRadius) {
           const nx = cx + dx, ny = cy + dy;
-          if (nx >= 0 && nx < GW && ny >= 0 && ny < GH && grid[ny * GW + nx] !== ROCK) {
+          if (nx >= 0 && nx < GW && ny >= 0 && ny < GH && !isRockCell(grid[ny * GW + nx])) {
             grid[ny * GW + nx] = CLAIMED;
           }
         }
@@ -1818,6 +2027,24 @@ function applyItem(it) {
     executeLaserCut(it.gx, it.gy);
   } else if (it.type === 'THORN') {
     spawnSpikeNeedles(it.gx, it.gy);
+  } else if (it.type === 'MAGNET') {
+    sfx.playBuff();
+    const addFrames = 480;
+    const capFrames = 900;
+    const isExtended = player.magnetTimer > 0;
+    player.magnetTimer = Math.min(capFrames, player.magnetTimer + addFrames);
+    player.magnetMax = Math.max(addFrames, player.magnetTimer);
+    const sec = (player.magnetTimer / 60).toFixed(1);
+    showBanner(isExtended ? `🧲 MAGNET EXTENDED (${sec}s)` : `🧲 ITEM MAGNET (${sec}s)!`, "#38bdf8");
+  } else if (it.type === 'DECOY') {
+    sfx.playBuff();
+    activeDecoy = {
+      x: it.gx * CELL_SIZE + CELL_SIZE / 2,
+      y: it.gy * CELL_SIZE + CELL_SIZE / 2,
+      life: 480,
+      maxLife: 480
+    };
+    showBanner("👻 HOLO DECOY DEPLOYED (8.0s)!", "#c084fc");
   } else if (it.type === 'PANDORA') {
     triggerPandoraChaos(it);
   }
@@ -1829,6 +2056,7 @@ function handleStageClear() {
   isPlaying = false;
   touchGuide.active = false;
   isBoosting = false;
+  resetKillSwitch();
   sfx.stopBgm();
   sfx.playClear();
 
@@ -1883,12 +2111,12 @@ function handleStageClear() {
 
 function handleDeath() {
   if (player.invincibleTimer > 0) return;
+  resetKillSwitch();
 
-  // On Bonus Stage: No life loss! Simply end the 1-Shot challenge
   if (isBonusStage) {
     screenShake = 8;
     spawnParticles(player.gx * CELL_SIZE, player.gy * CELL_SIZE, '#fde047', 18);
-    resolveBonusChallenge(true, "Hit by Foe!");
+    resolveBonusChallenge(true, "Touched Golden Core!");
     return;
   }
 
@@ -1962,6 +2190,49 @@ function handleDeath() {
   }
 }
 
+function updateItemsAndDecoy() {
+  if (activeDecoy) {
+    activeDecoy.life--;
+    if (Math.random() < 0.25) {
+      spawnParticles(activeDecoy.x, activeDecoy.y, '#c084fc', 1);
+    }
+    if (activeDecoy.life <= 0) {
+      spawnParticles(activeDecoy.x, activeDecoy.y, '#c084fc', 12);
+      activeDecoy = null;
+    }
+  }
+
+  if (player.magnetTimer > 0) {
+    player.magnetTimer--;
+    if (player.magnetTimer > 0 && player.magnetTimer <= 90 && player.magnetTimer % 30 === 0) {
+      sfx.playEffectTick();
+    }
+
+    if (player.speedCounter % 4 === 0) {
+      for (let i = items.length - 1; i >= 0; i--) {
+        const it = items[i];
+        const dx = player.gx - it.gx;
+        const dy = player.gy - it.gy;
+        const dist = Math.hypot(dx, dy);
+
+        if (dist <= 1.8) {
+          items.splice(i, 1);
+          applyItem(it);
+        } else if (dist <= 24) {
+          const stepX = dx === 0 ? 0 : (dx > 0 ? 1 : -1);
+          const stepY = dy === 0 ? 0 : (dy > 0 ? 1 : -1);
+          const nx = it.gx + stepX;
+          const ny = it.gy + stepY;
+          if (nx >= 2 && nx < GW - 2 && ny >= 2 && ny < GH - 2) {
+            it.gx = nx;
+            it.gy = ny;
+          }
+        }
+      }
+    }
+  }
+}
+
 function updatePlayer() {
   if (player.invincibleTimer > 0) {
     player.invincibleTimer--;
@@ -1982,6 +2253,22 @@ function updatePlayer() {
 
   if (player.warpCooldown > 0) player.warpCooldown--;
 
+  // Track time spent outside claimed territory for Emergency Kill Switch
+  if (!player.inClaimed && player.trail.length > 0) {
+    outsideTrailFrames++;
+    if (outsideTrailFrames === KILL_SWITCH_APPEAR_FRAMES) {
+      killBtn.classList.add('visible');
+      if (!killSwitchUnlockedNoticeShown) {
+        killSwitchUnlockedNoticeShown = true;
+        showBanner("💀 TRAPPED? TAP KILL 4X TO ABORT", "#fb7185");
+      }
+    }
+  } else {
+    if (outsideTrailFrames > 0) {
+      resetKillSwitch();
+    }
+  }
+
   if (player.freezeTimer > 0) {
     player.freezeTimer--;
     player.vx = 0;
@@ -1993,10 +2280,17 @@ function updatePlayer() {
     return;
   }
 
+  const currentCell = grid[player.gy * GW + player.gx];
+  const onIce = (currentCell === ICE);
+  const onMud = (currentCell === MUD);
+
   if (isBoosting && !isOverheated) {
-    heatMeter += HEAT_GENERATE_RATE;
+    // Ice floor grants FREE boost without generating heat!
+    if (!onIce) {
+      heatMeter += HEAT_GENERATE_RATE;
+    }
     if (Math.random() < 0.35) {
-      spawnParticles(player.gx * CELL_SIZE + CELL_SIZE / 2, player.gy * CELL_SIZE + CELL_SIZE / 2, '#f97316', 2);
+      spawnParticles(player.gx * CELL_SIZE + CELL_SIZE / 2, player.gy * CELL_SIZE + CELL_SIZE / 2, onIce ? '#38bdf8' : '#f97316', 2);
     }
     if (heatMeter >= 100) {
       heatMeter = 100;
@@ -2005,14 +2299,13 @@ function updatePlayer() {
       sfx.playOverheat();
       screenShake = 6;
       if (isBonusStage && !player.inClaimed) {
-        // Overheating while drawing trail in 1-Shot Bonus Stage ends the challenge (no life lost)
         resolveBonusChallenge(true, "Engine Overheated!");
         return;
       }
       showBanner("🔥 OVERHEAT! BOOST LOCKED!", "#ef4444");
     }
   } else {
-    const coolingRate = isOverheated ? HEAT_COOL_PENALTY : HEAT_COOL_NORMAL;
+    const coolingRate = isOverheated ? HEAT_COOL_PENALTY : (onIce ? HEAT_COOL_NORMAL * 1.8 : HEAT_COOL_NORMAL);
     if (heatMeter > 0) {
       heatMeter = Math.max(0, heatMeter - coolingRate);
       if (isOverheated && heatMeter === 0) {
@@ -2023,8 +2316,7 @@ function updatePlayer() {
     }
   }
 
-  const onMud = (grid[player.gy * GW + player.gx] === MUD);
-  let effectiveDelay = (isBoosting && !isOverheated) ? 1 : player.speedDelay;
+  let effectiveDelay = (onIce || (isBoosting && !isOverheated)) ? 1 : player.speedDelay;
   if (onMud) effectiveDelay += 2;
 
   player.speedCounter++;
@@ -2046,7 +2338,7 @@ function updatePlayer() {
 
   const target = grid[ny * GW + nx];
 
-  if (target === ROCK || target === TRAIL) {
+  if (isRockCell(target) || target === TRAIL) {
     player.vx = 0; player.vy = 0;
     player.nextVx = 0; player.nextVy = 0;
     return;
@@ -2076,11 +2368,15 @@ function updatePlayer() {
       fillEnclosedArea();
       player.inClaimed = true;
     }
-  } else if (afterTarget === EMPTY || afterTarget === MUD) {
+  } else if (afterTarget === EMPTY || afterTarget === MUD || afterTarget === ICE) {
     player.inClaimed = false;
     grid[player.gy * GW + player.gx] = TRAIL;
     player.trail.push({ x: player.gx, y: player.gy });
-    sfx.playLine();
+    if (afterTarget === ICE) {
+      sfx.playIceSlide();
+    } else {
+      sfx.playLine();
+    }
   }
   updateStats();
 }
@@ -2249,7 +2545,7 @@ function updateEnemies() {
         } else if (spitRoll < 0.72) {
           const rx = Math.max(3, Math.min(GW - 4, Math.floor(e.x / CELL_SIZE)));
           const ry = Math.max(3, Math.min(GH - 4, Math.floor(e.y / CELL_SIZE)));
-          placeRockCluster(rx, ry, 2);
+          placeRockCluster(rx, ry, 2, Math.random() < 0.4 ? TNT_ROCK : ROCK);
           showBanner("👑 BOSS SPAWNED ROCKS!", "#94a3b8");
         } else {
           if (enemies.length < 7) {
@@ -2362,32 +2658,57 @@ function updateEnemies() {
       }
     }
 
-    if (e.type === 'SNAKE') {
+    if (e.type === 'GOLD_TARGET') {
+      if (Math.random() < 0.25) {
+        particles.push({
+          x: e.x + (Math.random() - 0.5) * 10,
+          y: e.y + (Math.random() - 0.5) * 10,
+          vx: 0, vy: -0.3,
+          life: 14,
+          color: '#fde047',
+          size: 2
+        });
+      }
+    } else if (e.type === 'SNAKE') {
       e.waveTimer = (e.waveTimer || 0) + 0.1;
       e.vx += Math.cos(e.waveTimer) * 0.08;
       e.vy += Math.sin(e.waveTimer) * 0.08;
-    } else if (e.type === 'HUNTER' && !player.inClaimed) {
-      const targetRealX = player.gx * CELL_SIZE;
-      const targetRealY = player.gy * CELL_SIZE;
-      const angle = Math.atan2(targetRealY - e.y, targetRealX - e.x);
-      e.vx += Math.cos(angle) * 0.055;
-      e.vy += Math.sin(angle) * 0.055;
-      const spd = Math.hypot(e.vx, e.vy);
-      if (spd > 2.3) { e.vx = (e.vx / spd) * 2.3; e.vy = (e.vy / spd) * 2.3; }
+    } else if (e.type === 'HUNTER') {
+      if (activeDecoy) {
+        const angle = Math.atan2(activeDecoy.y - e.y, activeDecoy.x - e.x);
+        e.vx += Math.cos(angle) * 0.065;
+        e.vy += Math.sin(angle) * 0.065;
+        const spd = Math.hypot(e.vx, e.vy);
+        if (spd > 2.3) { e.vx = (e.vx / spd) * 2.3; e.vy = (e.vy / spd) * 2.3; }
+      } else if (!player.inClaimed) {
+        const targetRealX = player.gx * CELL_SIZE;
+        const targetRealY = player.gy * CELL_SIZE;
+        const angle = Math.atan2(targetRealY - e.y, targetRealX - e.x);
+        e.vx += Math.cos(angle) * 0.055;
+        e.vy += Math.sin(angle) * 0.055;
+        const spd = Math.hypot(e.vx, e.vy);
+        if (spd > 2.3) { e.vx = (e.vx / spd) * 2.3; e.vy = (e.vy / spd) * 2.3; }
+      }
     } else if (e.type === 'RIM') {
-      let nearWall = false;
-      for (let dy = -2; dy <= 2; dy++) {
-        for (let dx = -2; dx <= 2; dx++) {
-          const nx = egx + dx, ny = egy + dy;
-          if (nx >= 0 && nx < GW && ny >= 0 && ny < GH && grid[ny * GW + nx] === CLAIMED) {
-            nearWall = true; break;
+      if (activeDecoy) {
+        const angle = Math.atan2(activeDecoy.y - e.y, activeDecoy.x - e.x);
+        e.vx += Math.cos(angle) * 0.05;
+        e.vy += Math.sin(angle) * 0.05;
+      } else {
+        let nearWall = false;
+        for (let dy = -2; dy <= 2; dy++) {
+          for (let dx = -2; dx <= 2; dx++) {
+            const nx = egx + dx, ny = egy + dy;
+            if (nx >= 0 && nx < GW && ny >= 0 && ny < GH && grid[ny * GW + nx] === CLAIMED) {
+              nearWall = true; break;
+            }
           }
         }
-      }
-      if (nearWall && !player.inClaimed) {
-        const angle = Math.atan2(player.gy * CELL_SIZE - e.y, player.gx * CELL_SIZE - e.x);
-        e.vx += Math.cos(angle) * 0.04;
-        e.vy += Math.sin(angle) * 0.04;
+        if (nearWall && !player.inClaimed) {
+          const angle = Math.atan2(player.gy * CELL_SIZE - e.y, player.gx * CELL_SIZE - e.x);
+          e.vx += Math.cos(angle) * 0.04;
+          e.vy += Math.sin(angle) * 0.04;
+        }
       }
     } else if (e.type === 'WARPER') {
       e.selfWarpTimer = (e.selfWarpTimer || 240) - 1;
@@ -2440,7 +2761,7 @@ function updateEnemies() {
           const cellCenterY = cy * CELL_SIZE + CELL_SIZE / 2;
           const dist = Math.hypot(e.x - cellCenterX, e.y - cellCenterY);
 
-          if ((cell === CLAIMED || cell === ROCK) && dist < e.r + CELL_SIZE * 0.48) {
+          if ((cell === CLAIMED || isRockCell(cell)) && dist < e.r + CELL_SIZE * 0.48) {
             const overlap = (e.r + CELL_SIZE * 0.48) - dist;
             const nx = (e.x - cellCenterX) / (dist || 1);
             const ny = (e.y - cellCenterY) / (dist || 1);
@@ -2517,6 +2838,8 @@ function draw() {
   ctx.fillStyle = stageTheme.bg;
   ctx.fillRect(0, 0, canvas.width, canvas.height);
 
+  const blink = Math.floor(Date.now() / 180) % 2 === 0;
+
   for (let y = 0; y < GH; y++) {
     for (let x = 0; x < GW; x++) {
       const c = grid[y * GW + x];
@@ -2537,9 +2860,21 @@ function draw() {
           ctx.fillStyle = '#94a3b8';
           ctx.fillRect(x * CELL_SIZE + 1, y * CELL_SIZE + 1, 2, 2);
         }
+      } else if (c === TNT_ROCK) {
+        ctx.fillStyle = (x + y) % 2 === 0 ? '#991b1b' : '#7f1d1d';
+        ctx.fillRect(x * CELL_SIZE, y * CELL_SIZE, CELL_SIZE, CELL_SIZE);
+        ctx.fillStyle = blink ? '#facc15' : '#f97316';
+        ctx.fillRect(x * CELL_SIZE + 1, y * CELL_SIZE + 1, 3, 3);
       } else if (c === MUD) {
         ctx.fillStyle = (x + y) % 2 === 0 ? 'rgba(88, 28, 135, 0.45)' : 'rgba(59, 7, 100, 0.35)';
         ctx.fillRect(x * CELL_SIZE, y * CELL_SIZE, CELL_SIZE, CELL_SIZE);
+      } else if (c === ICE) {
+        ctx.fillStyle = (x + y) % 2 === 0 ? 'rgba(56, 189, 248, 0.32)' : 'rgba(14, 165, 233, 0.22)';
+        ctx.fillRect(x * CELL_SIZE, y * CELL_SIZE, CELL_SIZE, CELL_SIZE);
+        if ((x * 5 + y * 3) % 7 === 0) {
+          ctx.fillStyle = 'rgba(224, 242, 254, 0.65)';
+          ctx.fillRect(x * CELL_SIZE + 1, y * CELL_SIZE + 1, 2, 2);
+        }
       }
     }
   }
@@ -2562,6 +2897,24 @@ function draw() {
     ctx.fill();
     ctx.restore();
   });
+
+  // Draw Active Hologram Decoy
+  if (activeDecoy) {
+    ctx.save();
+    ctx.translate(activeDecoy.x, activeDecoy.y);
+    ctx.beginPath();
+    ctx.arc(0, 0, 12 + Math.sin(Date.now() * 0.015) * 3, 0, Math.PI * 2);
+    ctx.strokeStyle = 'rgba(192, 132, 252, 0.8)';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    ctx.font = '14px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('👻', 0, 0);
+    ctx.restore();
+    drawTimerRing(activeDecoy.x, activeDecoy.y, 16, activeDecoy.life, activeDecoy.maxLife, '#c084fc', 2.0);
+  }
 
   items.forEach(it => {
     const ix = it.gx * CELL_SIZE + CELL_SIZE / 2;
@@ -2620,6 +2973,15 @@ function draw() {
   enemies.forEach(e => {
     ctx.save();
     ctx.translate(e.x, e.y);
+
+    if (e.type === 'GOLD_TARGET') {
+      ctx.beginPath();
+      ctx.arc(0, 0, e.r + 3.5 + Math.sin(Date.now() * 0.01) * 1.5, 0, Math.PI * 2);
+      ctx.strokeStyle = 'rgba(250, 204, 21, 0.7)';
+      ctx.lineWidth = 1.8;
+      ctx.stroke();
+    }
+
     ctx.beginPath();
     ctx.arc(0, 0, e.r, 0, Math.PI * 2);
     ctx.fillStyle = e.color;
@@ -2638,6 +3000,18 @@ function draw() {
     ctx.arc(-e.r * 0.3, -e.r * 0.15, e.r * 0.14, 0, Math.PI * 2);
     ctx.arc(e.r * 0.4, -e.r * 0.15, e.r * 0.14, 0, Math.PI * 2);
     ctx.fill();
+
+    if (e.type === 'GOLD_TARGET') {
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.moveTo(-e.r * 0.55, -e.r * 0.8);
+      ctx.lineTo(-e.r * 0.28, -e.r * 1.25);
+      ctx.lineTo(0, -e.r * 0.8);
+      ctx.lineTo(e.r * 0.28, -e.r * 1.25);
+      ctx.lineTo(e.r * 0.55, -e.r * 0.8);
+      ctx.closePath();
+      ctx.fill();
+    }
 
     if (e.type === 'WARPER' && e.selfWarpTimer > 0 && e.selfWarpTimer <= 45) {
       const ratio = e.selfWarpTimer / 45;
@@ -2701,6 +3075,9 @@ function draw() {
   const pcx = px + CELL_SIZE / 2;
   const pcy = py + CELL_SIZE / 2;
 
+  if (player.magnetTimer > 0) {
+    drawTimerRing(pcx, pcy, CELL_SIZE * 3.6, player.magnetTimer, player.magnetMax, '#38bdf8', 1.8);
+  }
   if (player.freezeTimer > 0) {
     drawTimerRing(pcx, pcy, CELL_SIZE * 2.3, player.freezeTimer, player.freezeMax, '#38bdf8', 2.4);
   }
@@ -2769,6 +3146,7 @@ function draw() {
 function gameLoop() {
   if (isPlaying) {
     updatePlayer();
+    updateItemsAndDecoy();
     updateFlyingItems();
     updateThorns();
     updateEnemies();
