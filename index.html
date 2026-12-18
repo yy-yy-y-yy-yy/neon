@@ -400,17 +400,17 @@
     <canvas id="gameCanvas" width="270" height="585"></canvas>
 
     <div id="overlay">
-      <h2 id="ov-title">QIX INFINITE 25</h2>
-      <p id="ov-desc">Quarter Hundred Edition!
-Detonate TNT Rocks in labyrinth arenas, slide on zero-heat Ice Floors, and use Magnet & Decoy gadgets!</p>
+      <h2 id="ov-title">QIX INFINITE 25+</h2>
+      <p id="ov-desc">Chaos Pandora Edition!
+14 random Pandora effects including Reverse Berserk, Land-Eating Eroder, Ghost Phase & Gravity Vortex!</p>
       <div id="clear-stats-box" class="clear-stats-box"></div>
       <div id="feature-badges" class="feature-badges">
-        <span class="badge highlight">🧨 Exploding TNT Rocks</span>
-        <span class="badge highlight">🧊 Zero-Heat Ice Floors</span>
-        <span class="badge highlight">🏛 Labyrinth Arenas</span>
-        <span class="badge highlight">🧲 Magnet & 👻 Decoy</span>
-        <span class="badge">🎯 1-Shot Target Hunt</span>
-        <span class="badge">💀 4-Tap Kill Switch</span>
+        <span class="badge highlight">🔄 Reverse Berserk</span>
+        <span class="badge highlight">🪓 Land Eroder</span>
+        <span class="badge highlight">👻 Ghost Phase</span>
+        <span class="badge highlight">🌀 Gravity Vortex</span>
+        <span class="badge">🧨 TNT Rocks</span>
+        <span class="badge">🧊 Ice Floors</span>
       </div>
       <button type="button" class="btn" id="start-btn">START GAME</button>
       <div class="tap-hint">Tap to start (PC: Arrows/WASD + Space)</div>
@@ -488,7 +488,7 @@ class SoundSystem {
     const tick = () => {
       if (!this.isBgmPlaying || this.muted || !isPlaying) return;
 
-      const isUrgent = (enemySpeedMultiplier > 1.0) || (lives === 1 && !isBonusStage);
+      const isUrgent = (enemySpeedMultiplier > 1.0) || (lives === 1 && !isBonusStage) || (player.reverseBerserkTimer > 0);
       let stepInterval = (this.bgmMode === 'BONUS') ? 145 : (isUrgent ? 130 : 175);
 
       if (this.bgmMode === 'BONUS') {
@@ -671,8 +671,8 @@ const CLAIMED = 1;
 const TRAIL = 2;
 const ROCK = 3;
 const MUD = 4;
-const TNT_ROCK = 5; // Explodes when enclosed, claiming surrounding radius & blasting foes
-const ICE = 6;      // Zero-heat ultra-fast slide floor
+const TNT_ROCK = 5;
+const ICE = 6;
 
 let grid = new Uint8Array(GW * GH);
 let currentStage = 1;
@@ -687,7 +687,6 @@ let initialEnemyCount = 1;
 let screenShake = 0;
 let dangerBeepCooldown = 0;
 
-// Carry-over reward from Bonus Stage to next Normal Stage
 let nextStageCarryOver = {
   shieldFrames: 0,
   turboFrames: 0
@@ -695,9 +694,8 @@ let nextStageCarryOver = {
 
 let spawnPoint = { x: 2, y: 2 };
 
-// Emergency Kill Switch State (appears after 20s outside claimed territory)
 let outsideTrailFrames = 0;
-const KILL_SWITCH_APPEAR_FRAMES = 1200; // 20 seconds @ 60fps
+const KILL_SWITCH_APPEAR_FRAMES = 1200;
 const KILL_SWITCH_REQUIRED_CLICKS = 4;
 let killSwitchClicks = 0;
 let killSwitchUnlockedNoticeShown = false;
@@ -720,13 +718,17 @@ let player = {
   freezeMax: 90,
   magnetTimer: 0,
   magnetMax: 480,
+  reverseBerserkTimer: 0, // NEW: Reverse controls + kill foes on touch
+  reverseBerserkMax: 540,
+  ghostPhaseTimer: 0,     // NEW: Pass through rocks & own trail
+  ghostPhaseMax: 480,
   warpCooldown: 0
 };
 
-// Active Decoy (lures Hunter & Rimmer enemies)
-let activeDecoy = null; // { x, y, life, maxLife }
+let activeDecoy = null;
+let vortexTimer = 0;        // NEW: Gravity vortex pulls all enemies to center
+let vortexMax = 420;
 
-// Overheat Boost System
 let isBoosting = false;
 let heatMeter = 0;
 let isOverheated = false;
@@ -734,7 +736,6 @@ const HEAT_GENERATE_RATE = 1.05;
 const HEAT_COOL_NORMAL = 0.24;
 const HEAT_COOL_PENALTY = 0.18;
 
-// Global Enemy Modifiers
 let enemySpeedMultiplier = 1.0;
 let enemySpeedEffectTimer = 0;
 let enemySpeedEffectMax = 360;
@@ -801,7 +802,7 @@ function showBanner(text, color="#facc15") {
   bannerTimeout = setTimeout(() => {
     msgBanner.style.opacity = '0';
     msgBanner.style.transform = 'scale(0.96)';
-  }, 2300);
+  }, 2400);
 }
 
 function resetKillSwitch() {
@@ -912,7 +913,6 @@ function placeSpecialZone(cx, cy, rx, ry, zoneType) {
   }
 }
 
-// Bonus Stage Terrain: Easy-to-navigate arena with a center starting island & minimal obstacles
 function generateBonusTerrain() {
   for (let x = 0; x < GW; x++) {
     for (let y = 0; y < GH; y++) {
@@ -931,7 +931,6 @@ function generateBonusTerrain() {
     }
   }
 
-  // Place TNT Rocks & Ice Lanes in Bonus Stage for dramatic 1-shot captures!
   placeRockCluster(13, 28, 2, TNT_ROCK);
   placeRockCluster(GW - 14, GH - 29, 2, TNT_ROCK);
   placeSpecialZone(cx, 24, 9, 4, ICE);
@@ -959,7 +958,6 @@ function generateRandomTerrain(stg) {
   };
 
   if (mode === 0) {
-    // Classic alternating horizontal piers
     setBorder(2);
     const pillars = 2 + Math.floor(Math.random() * 3);
     for (let i = 0; i < pillars; i++) {
@@ -973,7 +971,6 @@ function generateRandomTerrain(stg) {
     }
     pSpawn = { x: 2, y: 2 };
   } else if (mode === 1) {
-    // Top & Bottom Fortresses
     setBorder(2);
     for (let x = 0; x < GW; x++) {
       for (let y = 0; y < GH; y++) {
@@ -982,7 +979,6 @@ function generateRandomTerrain(stg) {
     }
     pSpawn = { x: Math.floor(GW / 2), y: 11 };
   } else if (mode === 2) {
-    // Central Citadel
     setBorder(1);
     const cx = Math.floor(GW / 2), cy = Math.floor(GH / 2);
     for (let y = 0; y < GH; y++) {
@@ -992,7 +988,6 @@ function generateRandomTerrain(stg) {
     }
     pSpawn = { x: cx, y: cy };
   } else if (mode === 3) {
-    // Cross Highway
     setBorder(1);
     const cx = Math.floor(GW / 2), cy = Math.floor(GH / 2);
     for (let y = 0; y < GH; y++) {
@@ -1002,7 +997,6 @@ function generateRandomTerrain(stg) {
     }
     pSpawn = { x: cx, y: cy };
   } else if (mode === 4) {
-    // Archipelago Islands
     setBorder(2);
     const islandCount = 3;
     for (let i = 0; i < islandCount; i++) {
@@ -1017,7 +1011,6 @@ function generateRandomTerrain(stg) {
       if (i === 0) pSpawn = { x: ix, y: iy };
     }
   } else if (mode === 5) {
-    // Hourglass Twin Bays
     setBorder(2);
     const cy = Math.floor(GH / 2);
     for (let y = cy - 18; y <= cy + 18; y++) {
@@ -1029,7 +1022,6 @@ function generateRandomTerrain(stg) {
     }
     pSpawn = { x: 2, y: cy };
   } else if (mode === 6) {
-    // Grid Labyrinth (Maze blocks with TNT cores)
     setBorder(2);
     const cols = [15, 27, 39];
     const rows = [24, 46, 68, 90];
@@ -1043,7 +1035,6 @@ function generateRandomTerrain(stg) {
     placeSpecialZone(iceX, Math.floor(GH / 2), 2, 36, ICE);
     pSpawn = { x: 2, y: 2 };
   } else {
-    // Corridor Chambers (Baffle maze walls + TNT junctions)
     setBorder(2);
     const wallYs = [26, 48, 70, 92];
     wallYs.forEach((wy, idx) => {
@@ -1060,7 +1051,6 @@ function generateRandomTerrain(stg) {
     pSpawn = { x: 2, y: 2 };
   }
 
-  // Mud Zones
   const mudCount = Math.random() < 0.65 ? 1 : 2;
   for (let i = 0; i < mudCount; i++) {
     const mx = 10 + Math.floor(Math.random() * (GW - 20));
@@ -1068,7 +1058,6 @@ function generateRandomTerrain(stg) {
     placeSpecialZone(mx, my, 5 + Math.floor(Math.random() * 3), 6 + Math.floor(Math.random() * 4), MUD);
   }
 
-  // Ice Slip Zones (Zero-heat boost lanes)
   const iceCount = (mode === 6) ? 1 : (1 + Math.floor(Math.random() * 2));
   for (let i = 0; i < iceCount; i++) {
     const ix = 10 + Math.floor(Math.random() * (GW - 20));
@@ -1076,7 +1065,6 @@ function generateRandomTerrain(stg) {
     placeSpecialZone(ix, iy, 5 + Math.floor(Math.random() * 4), 5 + Math.floor(Math.random() * 5), ICE);
   }
 
-  // Additional Standard & TNT Rocks (for non-maze modes)
   if (mode < 6) {
     const rockCount = 2 + Math.floor(Math.random() * 2);
     for (let i = 0; i < rockCount; i++) {
@@ -1092,7 +1080,6 @@ function generateRandomTerrain(stg) {
     }
   }
 
-  // Portals
   portals = [];
   if (Math.random() < 0.65) {
     const findPortalSpot = (minY, maxY) => {
@@ -1178,6 +1165,18 @@ function createEnemyByType(type, baseSpeed, customPos=null, customVel=null) {
       r: 10.5,
       color: '#facc15',
       name: 'GOLDEN CORE'
+    };
+  } else if (type === 'ERODER') {
+    // NEW: Erodes claimed territory until timer runs out OR player completes a capture
+    return {
+      ...baseEnemy,
+      vx: vx * 0.95,
+      vy: vy * 0.95,
+      r: 8.5,
+      color: '#f97316',
+      name: 'ERODER',
+      life: 720,
+      maxLife: 720
     };
   } else if (type === 'SNAKE') {
     return { ...baseEnemy, vx: vx * 0.9, vy: vy * 0.8, color: '#fb923c', name: 'SNAKE', waveTimer: Math.random() * 10 };
@@ -1309,6 +1308,7 @@ function initStage(stg, playAudio = false) {
   particles = [];
   activeThorns = [];
   activeDecoy = null;
+  vortexTimer = 0;
   resetKillSwitch();
 
   player.speedDelay = player.baseDelay;
@@ -1316,6 +1316,8 @@ function initStage(stg, playAudio = false) {
   player.invincibleTimer = 0;
   player.freezeTimer = 0;
   player.magnetTimer = 0;
+  player.reverseBerserkTimer = 0;
+  player.ghostPhaseTimer = 0;
   player.warpCooldown = 0;
 
   isBoosting = false;
@@ -1449,7 +1451,6 @@ function updateStats() {
   lifeDisp.textContent = '❤'.repeat(Math.max(0, lives));
   enemyDisp.textContent = isBonusStage ? `👑×${enemies.length}` : `👾×${enemies.length}`;
 
-  // Heat Meter UI
   const pct = Math.floor(heatMeter);
   skillBarFill.style.width = `${pct}%`;
 
@@ -1464,7 +1465,13 @@ function updateStats() {
   } else {
     skillBarFill.classList.remove('overheated');
     const onIce = (grid[player.gy * GW + player.gx] === ICE);
-    if (onIce) {
+    if (player.reverseBerserkTimer > 0) {
+      boostStatusTitle.textContent = "🔄 REVERSE BERSERK!";
+      boostStatusTitle.style.color = "#e879f9";
+    } else if (player.ghostPhaseTimer > 0) {
+      boostStatusTitle.textContent = "👻 GHOST PHASE";
+      boostStatusTitle.style.color = "#94a3b8";
+    } else if (onIce) {
       boostStatusTitle.textContent = "🧊 ICE SLIDE (0 HEAT)";
       boostStatusTitle.style.color = "#38bdf8";
     } else {
@@ -1553,6 +1560,20 @@ function fillEnclosedArea() {
   const prevPercent = currentAreaPercent;
   player.trail.forEach(pt => { grid[pt.y * GW + pt.x] = CLAIMED; });
 
+  // Dispel any active ERODER enemies when player completes a capture!
+  let eroderCleared = false;
+  for (let i = enemies.length - 1; i >= 0; i--) {
+    if (enemies[i].type === 'ERODER') {
+      spawnParticles(enemies[i].x, enemies[i].y, '#f97316', 26);
+      enemies.splice(i, 1);
+      eroderCleared = true;
+    }
+  }
+  if (eroderCleared) {
+    sfx.playKill();
+    showBanner("🪓 ERODER BANISHED BY CAPTURE!", "#4ade80");
+  }
+
   const visited = new Uint8Array(GW * GH);
   const queue = [];
   const survivingEnemies = [];
@@ -1604,7 +1625,6 @@ function fillEnclosedArea() {
     }
   }
 
-  // Check enclosed ROCK and TNT_ROCK clusters
   let rocksCleared = false;
   const tntCenters = [];
 
@@ -1639,7 +1659,6 @@ function fillEnclosedArea() {
     }
   }
 
-  // Trigger TNT Rock Blast! Claims a generous radius around each enclosed TNT block & blasts enemies
   if (tntCenters.length > 0) {
     sfx.playTntBlast();
     screenShake = 12;
@@ -1713,14 +1732,13 @@ function fillEnclosedArea() {
   resetKillSwitch();
   updateStats();
 
-  // If Bonus Stage: 1-Shot Target Hunt ends immediately on first capture!
   if (isBonusStage) {
     resolveBonusChallenge(false);
     return;
   }
 
   const gainedPercent = currentAreaPercent - prevPercent;
-  if (gainedPercent >= 8 && tntCenters.length === 0) {
+  if (gainedPercent >= 8 && tntCenters.length === 0 && !eroderCleared) {
     heatMeter = Math.max(0, heatMeter - 45);
     if (isOverheated && heatMeter === 0) {
       isOverheated = false;
@@ -1734,7 +1752,6 @@ function fillEnclosedArea() {
   }
 }
 
-// Resolve 1-Shot Target Hunt Bonus Stage
 function resolveBonusChallenge(failedByHazard = false, failReason = "") {
   if (!isPlaying) return;
   isPlaying = false;
@@ -1832,7 +1849,7 @@ function executeLaserCut(gx, gy, forceDiagonal = null) {
 }
 
 function triggerPandoraChaos(it) {
-  const pandoraRoll = Math.floor(Math.random() * 10);
+  const pandoraRoll = Math.floor(Math.random() * 14);
   const originPos = {
     x: it.gx * CELL_SIZE + CELL_SIZE / 2,
     y: it.gy * CELL_SIZE + CELL_SIZE / 2
@@ -1958,7 +1975,7 @@ function triggerPandoraChaos(it) {
     });
     showBanner("🎭 PANDORA: ALL FOES MORPHED!", "#c084fc");
 
-  } else {
+  } else if (pandoraRoll === 9) {
     sfx.playKill();
     screenShake = 10;
     if (enemies.length > 0) {
@@ -1973,6 +1990,40 @@ function triggerPandoraChaos(it) {
       lives = Math.min(5, lives + 1);
       showBanner("💖 PANDORA: +1 EXTRA LIFE!", "#ec4899");
     }
+
+  } else if (pandoraRoll === 10) {
+    // NEW: Reverse Controls + Touching Enemies Kills Them!
+    sfx.playBuff();
+    screenShake = 8;
+    const addFrames = 540; // 9 seconds
+    player.reverseBerserkTimer = Math.min(900, player.reverseBerserkTimer + addFrames);
+    player.reverseBerserkMax = Math.max(addFrames, player.reverseBerserkTimer);
+    showBanner("🔄 PANDORA: REVERSE CONTROLS = TOUCH KILLS FOES!", "#e879f9");
+
+  } else if (pandoraRoll === 11) {
+    // NEW: Temporary Land-Eating Eroder (disappears after 12s or when player captures area!)
+    sfx.playDebuff();
+    screenShake = 8;
+    const baseSpeed = 1.6 + Math.min(1.0, currentStage * 0.08);
+    enemies.push(createEnemyByType('ERODER', baseSpeed));
+    showBanner("🪓 PANDORA: ERODER! CAPTURE AREA TO BANISH!", "#f97316");
+
+  } else if (pandoraRoll === 12) {
+    // NEW: Ghost Phase (Pass through own trail & rocks)
+    sfx.playBuff();
+    const addFrames = 480; // 8 seconds
+    player.ghostPhaseTimer = Math.min(840, player.ghostPhaseTimer + addFrames);
+    player.ghostPhaseMax = Math.max(addFrames, player.ghostPhaseTimer);
+    showBanner("👻 PANDORA: GHOST PHASE (WALK THROUGH ROCKS/TRAIL)!", "#cbd5e1");
+
+  } else {
+    // NEW: Gravity Vortex (Pulls all enemies toward center)
+    sfx.playBuff();
+    screenShake = 7;
+    const addFrames = 420; // 7 seconds
+    vortexTimer = Math.min(720, vortexTimer + addFrames);
+    vortexMax = Math.max(addFrames, vortexTimer);
+    showBanner("🌀 PANDORA: GRAVITY VORTEX! FOES PULLED TO CENTER!", "#38bdf8");
   }
 }
 
@@ -2110,7 +2161,7 @@ function handleStageClear() {
 }
 
 function handleDeath() {
-  if (player.invincibleTimer > 0) return;
+  if (player.invincibleTimer > 0 || player.reverseBerserkTimer > 0) return;
   resetKillSwitch();
 
   if (isBonusStage) {
@@ -2191,6 +2242,16 @@ function handleDeath() {
 }
 
 function updateItemsAndDecoy() {
+  if (vortexTimer > 0) {
+    vortexTimer--;
+    if (vortexTimer > 0 && vortexTimer <= 90 && vortexTimer % 30 === 0) {
+      sfx.playEffectTick();
+    }
+    if (vortexTimer === 0) {
+      showBanner("🌀 GRAVITY VORTEX ENDED", "#94a3b8");
+    }
+  }
+
   if (activeDecoy) {
     activeDecoy.life--;
     if (Math.random() < 0.25) {
@@ -2241,6 +2302,26 @@ function updatePlayer() {
     }
   }
 
+  if (player.reverseBerserkTimer > 0) {
+    player.reverseBerserkTimer--;
+    if (player.reverseBerserkTimer > 0 && player.reverseBerserkTimer <= 90 && player.reverseBerserkTimer % 30 === 0) {
+      sfx.playEffectTick();
+    }
+    if (player.reverseBerserkTimer === 0) {
+      showBanner("🔄 CONTROLS RESTORED", "#94a3b8");
+    }
+  }
+
+  if (player.ghostPhaseTimer > 0) {
+    player.ghostPhaseTimer--;
+    if (player.ghostPhaseTimer > 0 && player.ghostPhaseTimer <= 90 && player.ghostPhaseTimer % 30 === 0) {
+      sfx.playEffectTick();
+    }
+    if (player.ghostPhaseTimer === 0) {
+      showBanner("👻 GHOST PHASE ENDED", "#94a3b8");
+    }
+  }
+
   if (player.speedUpTimer > 0) {
     player.speedUpTimer--;
     if (player.speedUpTimer > 0 && player.speedUpTimer <= 90 && player.speedUpTimer % 30 === 0) {
@@ -2253,7 +2334,6 @@ function updatePlayer() {
 
   if (player.warpCooldown > 0) player.warpCooldown--;
 
-  // Track time spent outside claimed territory for Emergency Kill Switch
   if (!player.inClaimed && player.trail.length > 0) {
     outsideTrailFrames++;
     if (outsideTrailFrames === KILL_SWITCH_APPEAR_FRAMES) {
@@ -2285,7 +2365,6 @@ function updatePlayer() {
   const onMud = (currentCell === MUD);
 
   if (isBoosting && !isOverheated) {
-    // Ice floor grants FREE boost without generating heat!
     if (!onIce) {
       heatMeter += HEAT_GENERATE_RATE;
     }
@@ -2338,7 +2417,8 @@ function updatePlayer() {
 
   const target = grid[ny * GW + nx];
 
-  if (isRockCell(target) || target === TRAIL) {
+  // Ghost Phase allows passing through ROCK, TNT_ROCK, and own TRAIL
+  if (player.ghostPhaseTimer === 0 && (isRockCell(target) || target === TRAIL)) {
     player.vx = 0; player.vy = 0;
     player.nextVx = 0; player.nextVy = 0;
     return;
@@ -2510,7 +2590,7 @@ function updateEnemies() {
   const pRealX = player.gx * CELL_SIZE + CELL_SIZE / 2;
   const pRealY = player.gy * CELL_SIZE + CELL_SIZE / 2;
 
-  if (!player.inClaimed && player.trail.length > 0 && enemies.length > 0) {
+  if (!player.inClaimed && player.trail.length > 0 && enemies.length > 0 && player.reverseBerserkTimer === 0) {
     let closestEnemyDist = Infinity;
     for (const e of enemies) {
       const d = Math.hypot(e.x - pRealX, e.y - pRealY);
@@ -2634,8 +2714,32 @@ function updateEnemies() {
 
   for (let i = enemies.length - 1; i >= 0; i--) {
     const e = enemies[i];
+
+    // ERODER lifespan countdown
+    if (e.type === 'ERODER') {
+      e.life--;
+      if (e.life <= 0) {
+        spawnParticles(e.x, e.y, '#f97316', 18);
+        enemies.splice(i, 1);
+        showBanner("🪓 ERODER FADED AWAY", "#94a3b8");
+        updateStats();
+        continue;
+      }
+    }
+
     if (e.vx === 0 && e.vy === 0) continue;
     if (e.warpCooldown > 0) e.warpCooldown--;
+
+    // Gravity Vortex Pull toward center
+    if (vortexTimer > 0) {
+      const cx = (GW * CELL_SIZE) / 2;
+      const cy = (GH * CELL_SIZE) / 2;
+      const angle = Math.atan2(cy - e.y, cx - e.x);
+      e.vx += Math.cos(angle) * 0.085;
+      e.vy += Math.sin(angle) * 0.085;
+      const spd = Math.hypot(e.vx, e.vy);
+      if (spd > 2.4) { e.vx = (e.vx / spd) * 2.4; e.vy = (e.vy / spd) * 2.4; }
+    }
 
     const egx = Math.max(0, Math.min(GW - 1, Math.floor(e.x / CELL_SIZE)));
     const egy = Math.max(0, Math.min(GH - 1, Math.floor(e.y / CELL_SIZE)));
@@ -2761,7 +2865,13 @@ function updateEnemies() {
           const cellCenterY = cy * CELL_SIZE + CELL_SIZE / 2;
           const dist = Math.hypot(e.x - cellCenterX, e.y - cellCenterY);
 
-          if ((cell === CLAIMED || isRockCell(cell)) && dist < e.r + CELL_SIZE * 0.48) {
+          // ERODER carves claimed land back into EMPTY instead of bouncing off it!
+          if (e.type === 'ERODER' && cell === CLAIMED && dist < e.r + CELL_SIZE * 0.6) {
+            if (cx >= 2 && cx < GW - 2 && cy >= 2 && cy < GH - 2) {
+              grid[cy * GW + cx] = EMPTY;
+              if (Math.random() < 0.2) spawnParticles(cellCenterX, cellCenterY, '#f97316', 1);
+            }
+          } else if ((cell === CLAIMED || isRockCell(cell)) && dist < e.r + CELL_SIZE * 0.48) {
             const overlap = (e.r + CELL_SIZE * 0.48) - dist;
             const nx = (e.x - cellCenterX) / (dist || 1);
             const ny = (e.y - cellCenterY) / (dist || 1);
@@ -2778,7 +2888,7 @@ function updateEnemies() {
           }
 
           if (cell === TRAIL && dist < e.r + CELL_SIZE * 0.4) {
-            if (player.invincibleTimer > 0) {
+            if (player.invincibleTimer > 0 || player.reverseBerserkTimer > 0) {
               e.vx *= -1; e.vy *= -1;
             } else {
               handleDeath();
@@ -2791,7 +2901,19 @@ function updateEnemies() {
 
     const playerDist = Math.hypot(e.x - pRealX, e.y - pRealY);
     if (playerDist < e.r + CELL_SIZE * 0.8) {
-      if (!player.inClaimed) {
+      if (player.reverseBerserkTimer > 0) {
+        // REVERSE BERSERK: Touching an enemy kills it!
+        const spawnedMini = [];
+        onEnemyKilled(e, spawnedMini);
+        enemies.splice(i, 1);
+        spawnedMini.forEach(m => { if (enemies.length < 7) enemies.push(m); });
+        updateStats();
+        if (!isBonusStage && enemies.length === 0) {
+          handleStageClear();
+          return;
+        }
+        continue;
+      } else if (!player.inClaimed) {
         if (player.invincibleTimer > 0) {
           e.vx *= -1; e.vy *= -1;
         } else {
@@ -2838,6 +2960,25 @@ function draw() {
   ctx.fillStyle = stageTheme.bg;
   ctx.fillRect(0, 0, canvas.width, canvas.height);
 
+  // Draw Gravity Vortex at center
+  if (vortexTimer > 0) {
+    const cx = canvas.width / 2;
+    const cy = canvas.height / 2;
+    const rot = Date.now() * 0.008;
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(rot);
+    for (let r = 12; r <= 72; r += 20) {
+      ctx.beginPath();
+      ctx.arc(0, 0, r, 0, Math.PI * 1.4);
+      ctx.strokeStyle = `rgba(56, 189, 248, ${0.45 - r * 0.004})`;
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+    }
+    ctx.restore();
+    drawTimerRing(cx, cy, 24, vortexTimer, vortexMax, '#38bdf8', 2.0);
+  }
+
   const blink = Math.floor(Date.now() / 180) % 2 === 0;
 
   for (let y = 0; y < GH; y++) {
@@ -2850,7 +2991,7 @@ function draw() {
         if (dangerBeepCooldown > 0 && Math.floor(Date.now() / 80) % 2 === 0) {
           ctx.fillStyle = '#ef4444';
         } else {
-          ctx.fillStyle = '#22c55e';
+          ctx.fillStyle = player.ghostPhaseTimer > 0 ? 'rgba(34, 197, 94, 0.55)' : '#22c55e';
         }
         ctx.fillRect(x * CELL_SIZE, y * CELL_SIZE, CELL_SIZE, CELL_SIZE);
       } else if (c === ROCK) {
@@ -2898,7 +3039,6 @@ function draw() {
     ctx.restore();
   });
 
-  // Draw Active Hologram Decoy
   if (activeDecoy) {
     ctx.save();
     ctx.translate(activeDecoy.x, activeDecoy.y);
@@ -2973,6 +3113,25 @@ function draw() {
   enemies.forEach(e => {
     ctx.save();
     ctx.translate(e.x, e.y);
+
+    if (e.type === 'ERODER') {
+      // Spinning sawtooth visual for Eroder
+      ctx.save();
+      ctx.rotate(Date.now() * 0.012);
+      ctx.fillStyle = '#f97316';
+      ctx.shadowBlur = 10;
+      ctx.shadowColor = '#ef4444';
+      for (let t = 0; t < 8; t++) {
+        ctx.rotate(Math.PI / 4);
+        ctx.beginPath();
+        ctx.moveTo(0, -e.r - 3.5);
+        ctx.lineTo(3.5, -e.r + 2);
+        ctx.lineTo(-3.5, -e.r + 2);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.restore();
+    }
 
     if (e.type === 'GOLD_TARGET') {
       ctx.beginPath();
@@ -3050,7 +3209,9 @@ function draw() {
     }
     ctx.restore();
 
-    if (enemyFreezeTimer > 0) {
+    if (e.type === 'ERODER') {
+      drawTimerRing(e.x, e.y, e.r + 6, e.life, e.maxLife, '#f97316', 2.0);
+    } else if (enemyFreezeTimer > 0) {
       drawTimerRing(e.x, e.y, e.r + 3.5, enemyFreezeTimer, enemyFreezeMax, '#38bdf8', 2.4);
     } else if (enemySpeedEffectTimer > 0) {
       const ringColor = enemySpeedMultiplier < 1.0 ? '#2dd4bf' : '#f97316';
@@ -3075,14 +3236,20 @@ function draw() {
   const pcx = px + CELL_SIZE / 2;
   const pcy = py + CELL_SIZE / 2;
 
+  if (player.reverseBerserkTimer > 0) {
+    drawTimerRing(pcx, pcy, CELL_SIZE * 4.1, player.reverseBerserkTimer, player.reverseBerserkMax, '#e879f9', 2.6);
+  }
+  if (player.ghostPhaseTimer > 0) {
+    drawTimerRing(pcx, pcy, CELL_SIZE * 3.8, player.ghostPhaseTimer, player.ghostPhaseMax, '#cbd5e1', 1.8);
+  }
   if (player.magnetTimer > 0) {
-    drawTimerRing(pcx, pcy, CELL_SIZE * 3.6, player.magnetTimer, player.magnetMax, '#38bdf8', 1.8);
+    drawTimerRing(pcx, pcy, CELL_SIZE * 3.4, player.magnetTimer, player.magnetMax, '#38bdf8', 1.8);
   }
   if (player.freezeTimer > 0) {
     drawTimerRing(pcx, pcy, CELL_SIZE * 2.3, player.freezeTimer, player.freezeMax, '#38bdf8', 2.4);
   }
   if (player.invincibleTimer > 0) {
-    drawTimerRing(pcx, pcy, CELL_SIZE * 3.1, player.invincibleTimer, player.invincibleMax, '#ec4899', 2.2);
+    drawTimerRing(pcx, pcy, CELL_SIZE * 3.0, player.invincibleTimer, player.invincibleMax, '#ec4899', 2.2);
   }
   if (player.speedUpTimer > 0) {
     drawTimerRing(pcx, pcy, CELL_SIZE * 2.1, player.speedUpTimer, player.speedUpMax, '#facc15', 2.0);
@@ -3108,34 +3275,39 @@ function draw() {
     ctx.restore();
   }
 
-  ctx.fillStyle = isOverheated ? '#ef4444' :
+  const rainbowHue = (Date.now() * 0.6) % 360;
+  ctx.save();
+  if (player.ghostPhaseTimer > 0) ctx.globalAlpha = 0.55;
+  ctx.fillStyle = player.reverseBerserkTimer > 0 ? `hsl(${rainbowHue}, 95%, 60%)` :
+                 (isOverheated ? '#ef4444' :
                  (player.invincibleTimer > 0 ? (Math.floor(Date.now() / 60) % 2 === 0 ? '#ec4899' : '#fff') :
-                 (isBoosting ? '#38bdf8' : '#fde047'));
-  ctx.shadowBlur = isBoosting ? 12 : 6;
-  ctx.shadowColor = isOverheated ? '#ef4444' : (isBoosting ? '#0284c7' : '#facc15');
+                 (isBoosting ? '#38bdf8' : '#fde047')));
+  ctx.shadowBlur = (isBoosting || player.reverseBerserkTimer > 0) ? 14 : 6;
+  ctx.shadowColor = player.reverseBerserkTimer > 0 ? `hsl(${rainbowHue}, 95%, 60%)` : (isOverheated ? '#ef4444' : (isBoosting ? '#0284c7' : '#facc15'));
   ctx.fillRect(px - 1, py - 1, CELL_SIZE + 2, CELL_SIZE + 2);
   ctx.shadowBlur = 0;
   ctx.fillStyle = '#0f172a';
   ctx.fillRect(px + 1, py + 1, 2, 2);
+  ctx.restore();
 
   if (touchGuide.active && isPlaying && player.freezeTimer === 0) {
     ctx.save();
     ctx.beginPath();
     ctx.arc(touchGuide.x, touchGuide.y, 18, 0, Math.PI * 2);
-    ctx.strokeStyle = 'rgba(56, 189, 248, 0.35)';
+    ctx.strokeStyle = player.reverseBerserkTimer > 0 ? 'rgba(232, 121, 249, 0.55)' : 'rgba(56, 189, 248, 0.35)';
     ctx.lineWidth = 2;
     ctx.stroke();
 
     ctx.beginPath();
     ctx.moveTo(touchGuide.x, touchGuide.y);
     ctx.lineTo(touchGuide.curX, touchGuide.curY);
-    ctx.strokeStyle = 'rgba(56, 189, 248, 0.55)';
+    ctx.strokeStyle = player.reverseBerserkTimer > 0 ? 'rgba(232, 121, 249, 0.75)' : 'rgba(56, 189, 248, 0.55)';
     ctx.lineWidth = 2.5;
     ctx.stroke();
 
     ctx.beginPath();
     ctx.arc(touchGuide.curX, touchGuide.curY, 7, 0, Math.PI * 2);
-    ctx.fillStyle = 'rgba(56, 189, 248, 0.75)';
+    ctx.fillStyle = player.reverseBerserkTimer > 0 ? 'rgba(232, 121, 249, 0.9)' : 'rgba(56, 189, 248, 0.75)';
     ctx.fill();
     ctx.restore();
   }
@@ -3157,7 +3329,12 @@ function gameLoop() {
 
 function setDirection(x, y) {
   if (player.freezeTimer > 0) return;
-  if (player.trail.length > 0) {
+  // Reverse Berserk inverts controls!
+  if (player.reverseBerserkTimer > 0) {
+    x = -x;
+    y = -y;
+  }
+  if (player.trail.length > 0 && player.ghostPhaseTimer === 0) {
     if (x === -player.vx && y === 0) return;
     if (y === -player.vy && x === 0) return;
   }
